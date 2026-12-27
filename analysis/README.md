@@ -1,0 +1,21 @@
+# Finding Matador's API routes
+
+Matador's docs do not list every route, so these scripts work them out. Run them again when Matador changes. Nothing here is part of the installed library.
+
+Run everything from the main folder, in this order:
+
+1. **Download the web client.** It is not kept in git because it is large.
+   ```
+   curl --compressed -o analysis/matador-web_bg.wasm https://matador.chat/matador-web_bg.wasm
+   ```
+2. **`python analysis/dump_endpoints.py`** reads the routes the web client uses and writes `endpoints.txt`.
+3. **`python analysis/routes.py`** asks the server which of those routes exist and writes `routes.txt`. It changes nothing and needs no token. It also checks `documented.txt`, a list kept by hand of routes that only the docs mention.
+4. **`python analysis/bot_access.py --server <id>`** tries each route with a bot token and writes `bot_access.txt`.
+5. **`python -m unittest tests/test_*.py`** then shows what the library is missing.
+
+## Before running `bot_access.py`
+
+- It makes and removes real channels, messages, roles and more, so use a private server made for testing.
+- Give the bot's role every permission. Otherwise some routes cannot be tested.
+- Put the token in `.env` as `BOT_TOKEN`.
+- If it prints `LEFT BEHIND`, remove that item by hand.

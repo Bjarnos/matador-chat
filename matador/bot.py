@@ -1,0 +1,204 @@
+import os
+
+from . import api
+from .core import Core, log
+from .http import DEFAULT_URL
+
+# Any other kind of interaction is someone using a command.
+COMPONENTS = ("button", "menu", "form", "suggest")
+
+
+def _read_options(raw):
+    # The docs do not show how options arrive, so accept a mapping or a list of named values.
+    if isinstance(raw, dict):
+        return dict(raw)
+    return {option.get("name", option.get("id")): option.get("value") for option in raw or []}
+
+
+class Interaction:
+    """Someone using a command, button, menu or form. Handlers get it as their first argument.
+
+    Answer within five seconds, or call `wait` first. All the methods that answer take the
+    fields of `matador.api.Messages.send`, and `private=True` to show it only to this person.
+
+    - `kind`: `button`, `menu`, `form` or `suggest`; anything else is a command
+    - `name`: the name of the command, or the id of the button, menu or form
+    - `options`: what someone filled in for a command or form
+    - `values`: what someone picked in a menu
+    - `data`: everything Matador sent
+    """
+
+    def __init__(self, bot, data):
+        self.bot = bot
+        self.data = data
+        self.id = data["id"]
+        self.token = data["token"]
+        self.kind = data.get("kind")
+        self.name = data.get("name") or ""
+        self.options = _read_options(data.get("options"))
+        self.values = data.get("values") or []
+
+    @property
+    def argument(self):
+        """The part after the colon in an id: `"yes"` for a button with the id `"vote:yes"`."""
+        return self.name.partition(":")[2]
+
+    @property
+    def channel_id(self):
+        """The channel it happened in."""
+        if self.data.get("channel_id"):
+            return self.data["channel_id"]
+        channel = self.data.get("channel")
+        return channel.get("id") if isinstance(channel, dict) else channel
+
+    async def answer(self, **fields):
+        """Send an answer with exactly these fields. The methods below are easier."""
+        return await self.bot.interactions.answer(self.id, self.token, **fields)
+
+    async def reply(self, content=None, **fields):
+        """Answer with a message."""
+        if content is not None:
+            fields["content"] = content
+        return await self.answer(**fields)
+
+    async def wait(self, **fields):
+        """Say that you are working on it. Send the real answer within fifteen minutes."""
+        return await self.answer(wait=True, **fields)
+
+    async def update(self, content=None, **fields):
+        """Change the message that the button is on, instead of sending a new one."""
+        return await self.reply(content, update=True, **fields)
+
+    async def show_form(self, id, title, fields):
+        """Open a form. Handle what people fill in with `Bot.form`.
+
+        `fields` is a list such as `[{"id": "text", "label": "What happened?", "long": True}]`.
+        """
+        return await self.answer(form={"id": id, "title": title, "fields": fields})
+
+    async def suggest(self, choices):
+        """Offer choices while someone types an option. Use this in a `Bot.suggest` handler."""
+        return await self.answer(choices=choices)
+
+    async def edit(self, content=None, **fields):
+        """Change your answer."""
+        if content is not None:
+            fields["content"] = content
+        return await self.bot.interactions.edit(self.id, self.token, **fields)
+
+    async def delete(self):
+        """Take your answer back."""
+        return await self.bot.interactions.delete(self.id, self.token)
+
+
+class Bot(Core):
+    """An official bot, signed in with the token from the developer portal.
+
+    - `app`: the id of the app. The bot looks it up if you leave it out
+    - `test_server`: only add the commands to the server with this id
+    - `shard`: for large bots, such as `(0, 4)` for the first of four connections
+    - `retries`: how often to try again when Matador says to slow down
+    """
+
+    commands: api.Commands
+    interactions: api.Interactions
+
+    def __init__(self, token, *, app=None, test_server=None, **options):
+        super().__init__(token, **options)
+        self.app = app
+        self.test_server = test_server
+        self.commands = api.Commands(self.http)
+        self.interactions = api.Interactions(self.http)
+        self._definitions = []
+        self._handlers = {}
+
+    @classmethod
+    def from_env(cls, **options):
+        """Make a bot with the token in the environment variable `BOT_TOKEN`."""
+        token = os.environ.get("BOT_TOKEN") or os.environ.get("MATADOR_TOKEN")
+        if not token:
+            raise SystemExit("Set BOT_TOKEN")
+        options.setdefault("url", os.environ.get("MATADOR_URL", DEFAULT_URL))
+        return cls(token, **options)
+
+    async def me(self):
+        """Get the app, with the user of the bot in `bot`."""
+        return await self.http.request("GET", "/bot")
+
+    def _handle(self, kind, name):
+        def add(handler):
+            if (kind, name) in self._handlers:
+                raise ValueError(f"{kind} {name!r} already has a handler")
+            self._handlers[kind, name] = handler
+            return handler
+
+        return add
+
+    def _find_handler(self, kind, name):
+        # A handler for "vote" also gets "vote:yes" and "vote:no".
+        prefix = name.partition(":")[0]
+        return self._handlers.get((kind, name)) or self._handlers.get((kind, prefix))
+
+    def command(self, name, about=None, *, options=(), **fields):
+        """Handle a command. The options that people fill in become arguments of the handler.
+
+        Each option is a dict with a `name`, and optionally:
+
+        - `about`: a short description
+        - `kind`: `text`, `number`, `flag`, `person`, `channel` or `role`
+        - `required`: `True` if people have to fill it in
+        - `choices`: a list to pick from
+        - `suggest`: `True` to ask your `Bot.suggest` handler for choices while someone types
+
+        Pass `kind="message"` or `kind="person"` to put the command in the menu of a message or person.
+
+        When the bot starts, its commands **replace the whole list** of the app.
+        """
+        def add(handler):
+            self._handle("command", name)(handler)
+            definition = {"name": name, **fields}
+            if about:
+                definition["about"] = about
+            if options:
+                definition["options"] = list(options)
+            self._definitions.append(definition)
+            return handler
+
+        return add
+
+    def button(self, id):
+        """Handle a button. A handler for `"vote"` also gets ids such as `"vote:yes"`."""
+        return self._handle("button", id)
+
+    def menu(self, id):
+        """Handle a menu. What someone picked is in `Interaction.values`."""
+        return self._handle("menu", id)
+
+    def form(self, id):
+        """Handle a form. What someone wrote is in `Interaction.options`."""
+        return self._handle("form", id)
+
+    def suggest(self, command):
+        """Offer choices for the options of a command while someone types."""
+        return self._handle("suggest", command)
+
+    def _interact(self, data):
+        ctx = Interaction(self, data)
+        kind = ctx.kind if ctx.kind in COMPONENTS else "command"
+        handler = self._find_handler(kind, ctx.name)
+        if not handler:
+            log.warning("No handler for %s %r", kind, ctx.name)
+        elif kind == "command":
+            self._spawn(handler, ctx, **ctx.options)
+        else:
+            self._spawn(handler, ctx)
+
+    def dispatch(self, event):
+        super().dispatch(event)
+        if event.get("t") == "INTERACTION":
+            self._interact(event["d"])
+
+    async def prepare(self):
+        if self._definitions:
+            self.app = self.app or (await self.me())["id"]
+            await self.commands.replace(self.app, self._definitions, server=self.test_server)

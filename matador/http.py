@@ -1,0 +1,82 @@
+import asyncio
+import json
+from urllib.parse import quote
+
+import aiohttp
+
+DEFAULT_URL = "https://matador.chat"
+TOO_MANY_REQUESTS = 429
+
+
+class ApiError(Exception):
+    """Matador refused a request.
+
+    - `status`: the HTTP status, such as 403
+    - `code`: a short name for programs, such as `"forbidden"`, or `None`
+    - `message`: the explanation for people
+    """
+
+    def __init__(self, status, code, message, where):
+        super().__init__(f"{where}: {status} {code or ''} {message or ''}".rstrip())
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+async def read(response, where):
+    # Return the parsed JSON, the raw bytes of anything else, or None if empty.
+    raw = await response.read()
+    data = raw or None
+    if raw and "json" in response.headers.get("content-type", ""):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            pass
+
+    if response.status < 400:
+        return data
+    if isinstance(data, dict) and data:
+        raise ApiError(response.status, data.get("code"), data.get("message"), where)
+    raise ApiError(response.status, None, raw[:200].decode(errors="replace"), where)
+
+
+def retry_delay(response):
+    try:
+        return float(response.headers.get("Retry-After", 1))
+    except ValueError:
+        return 1
+
+
+class Http:
+    def __init__(self, token=None, *, url=DEFAULT_URL, scheme="Bot", retries=3):
+        self.api = f"{url.rstrip('/')}/api/v1"
+        self.retries = retries
+        self._headers = {"Authorization": f"{scheme} {token.strip()}"} if token else {}
+        self._session = None
+
+    @property
+    def session(self):
+        if self._session is None or self._session.closed:
+            self._session = aiohttp.ClientSession(headers=self._headers)
+        return self._session
+
+    async def close(self):
+        if self._session:
+            await self._session.close()
+
+    async def request(self, method, route, *ids, query=None, body=None, raw=None, content_type=None):
+        # Fill the ids into the route's {} and send body as JSON, or raw as it is.
+        url = self.api + route.format(*(quote(str(id), safe="") for id in ids))
+        options = {"params": {key: str(value) for key, value in (query or {}).items() if value is not None}}
+        if raw is not None:
+            options["data"] = raw
+            options["headers"] = {"Content-Type": content_type or "application/octet-stream"}
+        elif body is not None:
+            options["json"] = body
+
+        for attempt in range(self.retries + 1):
+            async with self.session.request(method, url, **options) as response:
+                if response.status != TOO_MANY_REQUESTS or attempt == self.retries:
+                    return await read(response, f"{method} {route}")
+                delay = retry_delay(response)
+            await asyncio.sleep(delay)

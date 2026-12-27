@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matador-chat"
+version = "0.1.0"
+description = "Unofficial async library for bots on Matador (matador.chat)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["aiohttp>=3.9"]
+
+[project.optional-dependencies]
+examples = ["python-dotenv"]
+
+[project.urls]
+Documentation = "https://bjarnos.github.io/matador-chat/"
+Source = "https://github.com/Bjarnos/matador-chat"
+
+[tool.setuptools]
+packages = ["matador"]

@@ -1,0 +1,245 @@
+# Which routes a bot may use, from bot_access.py. Paths are relative to /api/v1
+
+# yes (93): worked
+GET     /activity
+PUT     /activity/seen
+GET     /activity/unread
+GET     /apps/{}/commands
+POST    /apps/{}/commands
+PUT     /apps/{}/commands
+DELETE  /apps/{}/commands/{}
+GET     /bot
+GET     /bots/{}/card
+DELETE  /channels/{}
+PATCH   /channels/{}
+GET     /channels/{}/commands
+POST    /channels/{}/files
+POST    /channels/{}/follow
+GET     /channels/{}/messages
+POST    /channels/{}/messages
+DELETE  /channels/{}/messages/{}
+PATCH   /channels/{}/messages/{}
+GET     /channels/{}/messages/{}/edits
+POST    /channels/{}/messages/{}/forward
+DELETE  /channels/{}/messages/{}/previews
+POST    /channels/{}/messages/{}/publish
+DELETE  /channels/{}/messages/{}/reactions/{}
+PUT     /channels/{}/messages/{}/reactions/{}
+GET     /channels/{}/messages/{}/repost
+POST    /channels/{}/messages/{}/thread
+PUT     /channels/{}/messages/{}/votes
+DELETE  /channels/{}/overwrites/{}
+PUT     /channels/{}/overwrites/{}
+GET     /channels/{}/pins
+DELETE  /channels/{}/pins/{}
+PUT     /channels/{}/pins/{}
+PUT     /channels/{}/read
+GET     /channels/{}/threads
+POST    /channels/{}/threads
+POST    /channels/{}/typing
+PUT     /channels/{}/unread/{}
+GET     /door
+GET     /feed
+GET     /feed/start
+GET     /files/{}/{}
+GET     /gateway
+DELETE  /hooks/{}
+PATCH   /hooks/{}
+POST    /hooks/{}/key
+DELETE  /invites/{}
+GET     /invites/{}
+GET     /me
+PATCH   /me
+POST    /media
+GET     /media/{}
+DELETE  /notify/{}
+PUT     /notify/{}
+GET     /oauth/keys
+DELETE  /posts/{}/like  # accepted, though the id does not exist
+GET     /search
+PATCH   /servers/{}
+GET     /servers/{}/apps
+GET     /servers/{}/ask
+GET     /servers/{}/audit
+GET     /servers/{}/bans
+DELETE  /servers/{}/bans/{}  # accepted, though the id does not exist
+POST    /servers/{}/channels
+POST    /servers/{}/emoji
+DELETE  /servers/{}/emoji/{}
+POST    /servers/{}/events
+DELETE  /servers/{}/events/{}
+PUT     /servers/{}/events/{}
+DELETE  /servers/{}/events/{}/going
+PUT     /servers/{}/events/{}/going
+GET     /servers/{}/filters
+PUT     /servers/{}/filters
+DELETE  /servers/{}/follow  # accepted, though the id does not exist
+GET     /servers/{}/hooks
+POST    /servers/{}/hooks
+GET     /servers/{}/invites
+POST    /servers/{}/invites
+GET     /servers/{}/listing
+PATCH   /servers/{}/members/{}
+DELETE  /servers/{}/members/{}/roles/{}
+PUT     /servers/{}/members/{}/roles/{}
+PUT     /servers/{}/pass  # accepted, though the id does not exist
+GET     /servers/{}/program
+POST    /servers/{}/read
+GET     /servers/{}/reports
+POST    /servers/{}/roles
+DELETE  /servers/{}/roles/{}
+PATCH   /servers/{}/roles/{}
+DELETE  /threads/{}
+PATCH   /threads/{}
+DELETE  /threads/{}/me
+PUT     /threads/{}/me
+DELETE  /voice
+
+# role (0): open to bots, but this bot's role lacks the permission
+
+# likely (42): bots are not turned away, but the action itself could not be completed
+GET     /channels/{}/messages/{}/readers  # That does not exist, or you cannot see it
+POST    /channels/{}/messages/{}/report  # That does not exist, or you cannot see it
+DELETE  /channels/{}/ring  # That does not exist, or you cannot see it
+POST    /channels/{}/ring  # That does not exist, or you cannot see it
+DELETE  /channels/{}/voice/{}  # That does not exist, or you cannot see it
+PATCH   /channels/{}/voice/{}  # That does not exist, or you cannot see it
+POST    /dms  # You can message friends and people you share a server with
+DELETE  /dms/{}  # That does not exist, or you cannot see it
+PATCH   /dms/{}  # That does not exist, or you cannot see it
+DELETE  /dms/{}/users/{}  # That does not exist, or you cannot see it
+PUT     /dms/{}/users/{}  # That does not exist, or you cannot see it
+POST    /interactions/{}/form  # That form has expired. Start again
+DELETE  /interactions/{}/{}  # That does not exist, or you cannot see it
+PATCH   /interactions/{}/{}  # That does not exist, or you cannot see it
+POST    /interactions/{}/{}  # That does not exist, or you cannot see it
+DELETE  /posts/{}  # That does not exist, or you cannot see it
+GET     /posts/{}  # That does not exist, or you cannot see it
+PATCH   /posts/{}  # That does not exist, or you cannot see it
+PUT     /posts/{}/allow  # That does not exist, or you cannot see it
+PUT     /posts/{}/less  # That does not exist, or you cannot see it
+PUT     /posts/{}/like  # That does not exist, or you cannot see it
+GET     /posts/{}/likes  # That does not exist, or you cannot see it
+POST    /posts/{}/report  # That does not exist, or you cannot see it
+DELETE  /posts/{}/repost  # That does not exist, or you cannot see it
+DELETE  /servers/{}  # That does not exist, or you cannot see it
+DELETE  /servers/{}/ask  # That does not exist, or you cannot see it
+POST    /servers/{}/ask  # That does not exist, or you cannot see it
+PUT     /servers/{}/bans/{}  # That does not exist, or you cannot see it
+PUT     /servers/{}/channels  # That does not exist, or you cannot see it
+PUT     /servers/{}/follow  # That does not exist, or you cannot see it
+PUT     /servers/{}/listing  # That does not exist, or you cannot see it
+DELETE  /servers/{}/members/me  # That does not exist, or you cannot see it
+DELETE  /servers/{}/members/{}  # That does not exist, or you cannot see it
+PUT     /servers/{}/owner  # That does not exist, or you cannot see it
+POST    /servers/{}/report  # That does not exist, or you cannot see it
+DELETE  /servers/{}/reports/{}  # That does not exist, or you cannot see it
+PUT     /servers/{}/roles  # That does not exist, or you cannot see it
+DELETE  /servers/{}/tag  # That does not exist, or you cannot see it
+PUT     /servers/{}/tag  # That does not exist, or you cannot see it
+PUT     /servers/{}/vanity  # That does not exist, or you cannot see it
+PATCH   /voice  # You are not in a call
+PUT     /voice/{}  # That does not exist, or you cannot see it
+
+# body (0): unclear: the server rejected the request body first
+
+# other (3): needs a different kind of sign-in, or gave an unexpected answer
+GET     /oauth/me  # 401 Sign in to continue
+GET     /oauth/servers  # 401 Sign in to continue
+PUT     /oauth/servers/{}  # 401 That token does not work any more
+
+# no (71): bots are not allowed
+GET     /account
+DELETE  /account/codes
+POST    /account/codes
+PUT     /account/codes
+PUT     /account/email
+GET     /account/export
+GET     /account/link/{}
+POST    /account/link/{}
+POST    /account/passkeys
+POST    /account/passkeys/start
+DELETE  /account/passkeys/{}
+PUT     /account/password
+DELETE  /account/push
+GET     /account/push
+PUT     /account/push
+PUT     /account/receipts
+PUT     /account/social
+POST    /account/spare
+PUT     /account/username
+POST    /account/verify
+GET     /admin
+GET     /admin/flags
+GET     /admin/log
+GET     /admin/people
+GET     /admin/servers
+GET     /admin/site
+GET     /apps
+POST    /apps
+DELETE  /apps/{}
+GET     /apps/{}
+PATCH   /apps/{}
+GET     /apps/{}/deliveries
+POST    /apps/{}/deliveries/{}
+POST    /apps/{}/keys/{}
+POST    /apps/{}/ping
+PUT     /apps/{}/watch
+GET     /auth/prove
+POST    /auth/prove
+GET     /auth/sessions
+DELETE  /auth/sessions/{}
+DELETE  /blocks/{}
+PUT     /blocks/{}
+POST    /channels/{}/commands/{}
+POST    /channels/{}/messages/{}/press
+GET     /directory
+GET     /discover
+GET     /discover/{}
+POST    /discover/{}
+POST    /friends
+DELETE  /friends/{}
+PUT     /friends/{}
+GET     /github/face/{}
+GET     /github/pic
+POST    /invites/{}
+GET     /links
+DELETE  /links/{}
+PATCH   /links/{}
+POST    /links/{}/start
+POST    /oauth/agree
+GET     /oauth/ask
+GET     /oauth/connected
+DELETE  /oauth/connected/{}
+GET     /people/{}
+DELETE  /people/{}/follow
+PUT     /people/{}/follow
+PUT     /people/{}/note
+POST    /people/{}/report
+POST    /post-files
+POST    /posts
+POST    /servers
+GET     /wear
+
+# skipped (21): not tried, for the reason given
+DELETE  /account  # could delete the bot
+PUT     /admin/featured  # admin only; GET /admin says 'no'
+POST    /admin/flags/{}  # admin only; GET /admin says 'no'
+POST    /admin/mail  # admin only; GET /admin says 'no'
+PATCH   /admin/people/{}  # admin only; GET /admin says 'no'
+DELETE  /admin/servers/{}  # admin only; GET /admin says 'no'
+PATCH   /admin/servers/{}  # admin only; GET /admin says 'no'
+PATCH   /admin/site  # admin only; GET /admin says 'no'
+POST    /auth/forgot  # for signing in, so it does not use a bot token
+POST    /auth/link  # for signing in, so it does not use a bot token
+POST    /auth/link/claim  # for signing in, so it does not use a bot token
+POST    /auth/login  # for signing in, so it does not use a bot token
+POST    /auth/logout  # could end the token
+POST    /auth/passkey  # for signing in, so it does not use a bot token
+POST    /auth/passkey/start  # for signing in, so it does not use a bot token
+POST    /auth/register  # for signing in, so it does not use a bot token
+POST    /auth/reset  # for signing in, so it does not use a bot token
+POST    /auth/second  # for signing in, so it does not use a bot token
+POST    /auth/verify  # for signing in, so it does not use a bot token
+POST    /oauth/revoke  # for OAuth apps, takes a client secret instead of a bot token
+POST    /oauth/token  # for OAuth apps, takes a client secret instead of a bot token

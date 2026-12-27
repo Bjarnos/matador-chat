@@ -1,0 +1,12 @@
+/bot
+/gateway
+/apps/{}/commands
+/interactions/{}/{}
+/oauth/token
+/oauth/me
+/oauth/servers
+/oauth/servers/{}
+/oauth/keys
+/oauth/revoke
+/channels/{}/files
+/post-files
