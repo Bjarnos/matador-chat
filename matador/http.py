@@ -1,11 +1,15 @@
 import asyncio
 import json
+import logging
 from urllib.parse import quote
 
 import aiohttp
 
 DEFAULT_URL = "https://matador.chat"
 TOO_MANY_REQUESTS = 429
+MAX_RETRY_DELAY = 60
+
+log = logging.getLogger("matador")
 
 
 class ApiError(Exception):
@@ -76,7 +80,8 @@ class Http:
 
         for attempt in range(self.retries + 1):
             async with self.session.request(method, url, **options) as response:
-                if response.status != TOO_MANY_REQUESTS or attempt == self.retries:
-                    return await read(response, f"{method} {route}")
                 delay = retry_delay(response)
+                if response.status != TOO_MANY_REQUESTS or attempt == self.retries or delay > MAX_RETRY_DELAY:
+                    return await read(response, f"{method} {route}")
+            log.warning("%s %s: slowed down, trying again in %g seconds", method, route, delay)
             await asyncio.sleep(delay)

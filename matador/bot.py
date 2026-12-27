@@ -1,3 +1,4 @@
+import inspect
 import os
 
 from . import api
@@ -141,6 +142,7 @@ class Bot(Core):
 
     def command(self, name, about=None, *, options=(), **fields):
         """Handle a command. The options that people fill in become arguments of the handler.
+        An option that someone leaves out is `None`, unless the argument has its own default.
 
         Each option is a dict with a `name`, and optionally:
 
@@ -182,6 +184,18 @@ class Bot(Core):
         """Offer choices for the options of a command while someone types."""
         return self._handle("suggest", command)
 
+    def _left_out(self, handler, ctx):
+        # Return None for each option without a value or a default in the handler.
+        declared = next((item.get("options", ()) for item in self._definitions if item["name"] == ctx.name), ())
+        missing = {option["name"] for option in declared} - ctx.options.keys()
+        if not missing:
+            return {}
+        return {
+            name: None
+            for name, parameter in inspect.signature(handler).parameters.items()
+            if name in missing and parameter.default is parameter.empty
+        }
+
     def _interact(self, data):
         ctx = Interaction(self, data)
         kind = ctx.kind if ctx.kind in COMPONENTS else "command"
@@ -189,7 +203,7 @@ class Bot(Core):
         if not handler:
             log.warning("No handler for %s %r", kind, ctx.name)
         elif kind == "command":
-            self._spawn(handler, ctx, **ctx.options)
+            self._spawn(handler, ctx, **ctx.options, **self._left_out(handler, ctx))
         else:
             self._spawn(handler, ctx)
 

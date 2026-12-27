@@ -5,11 +5,12 @@ import logging
 import aiohttp
 
 from . import api
-from .http import DEFAULT_URL, Http
+from .http import DEFAULT_URL, TOO_MANY_REQUESTS, ApiError, Http
 
 log = logging.getLogger("matador")
 
 MAX_RECONNECT_DELAY = 60
+CONNECTION_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, OSError)
 
 
 class Core:
@@ -68,7 +69,7 @@ class Core:
 
         return add
 
-    def _spawn(self, handler, *args, **kwargs):
+    def _spawn(self, handler, /, *args, **kwargs):
         async def guarded():
             try:
                 await handler(*args, **kwargs)
@@ -85,8 +86,25 @@ class Core:
             self._spawn(handler, event.get("d"))
 
     async def prepare(self):
-        """Runs once before connecting. Override it to set things up."""
+        """Runs before connecting. Override it to set things up.
+
+        It runs again if Matador cannot be reached or has a problem.
+        """
         pass
+
+    async def _prepare(self):
+        delay = 1
+        while True:
+            try:
+                return await self.prepare()
+            except ApiError as error:
+                if error.status < 500 and error.status != TOO_MANY_REQUESTS:
+                    raise
+                log.warning("Could not start: %s", error)
+            except CONNECTION_ERRORS as error:
+                log.warning("Could not start: %s", error)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_RECONNECT_DELAY)
 
     def _connect(self):
         query = {"shard": "{},{}".format(*self.shard)} if self.shard else None
@@ -115,7 +133,7 @@ class Core:
                 if error.status in (401, 403):
                     raise
                 log.warning("Gateway error: %s", error.status)
-            except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
+            except CONNECTION_ERRORS as error:
                 log.warning("Connection error: %s", error)
             await asyncio.sleep(delay)
             delay = min(delay * 2, MAX_RECONNECT_DELAY)
@@ -123,7 +141,7 @@ class Core:
     async def start(self):
         """Connect and handle events until cancelled, then clean up."""
         try:
-            await self.prepare()
+            await self._prepare()
             await self.listen()
         finally:
             await self.cancel_handlers()

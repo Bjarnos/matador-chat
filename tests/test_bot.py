@@ -140,6 +140,38 @@ class Server(unittest.IsolatedAsyncioTestCase):
             await self.bot.me()
         self.assertEqual((caught.exception.code, len(self.seen)), ("slow_down", 6))
 
+    async def test_long_rate_limit_is_raised_at_once(self):
+        self.replies = [web.json_response({"code": "slow_down"}, status=429, headers={"Retry-After": "3600"})]
+        with self.assertRaises(ApiError) as caught:
+            await asyncio.wait_for(self.bot.me(), 5)
+        self.assertEqual((caught.exception.status, len(self.seen)), (429, 1))
+
+    async def test_option_names_and_left_out_options(self):
+        @self.bot.command("x", options=[{"name": "handler"}, {"name": "note"}, {"name": "size"}])
+        async def x(ctx, handler, note, size=3):
+            await ctx.reply(handler, note=note, size=size)
+
+        with self.assertLogs("matador", "WARNING"):
+            await self.talk({"name": "x", "options": {"handler": "a"}}, answers=1)
+        self.assertEqual(self.answers(), [{"content": "a", "note": None, "size": 3}])
+
+    async def test_start_survives_a_server_error(self):
+        @self.bot.command("x")
+        async def x(ctx):
+            await ctx.reply("ok")
+
+        self.replies = [web.Response(status=503)]
+        with self.assertLogs("matador", "WARNING"):
+            await self.talk({"name": "x"}, answers=1)
+        self.assertEqual([seen[:2] for seen in self.seen[:2]], [("PUT", "/apps/7/commands")] * 2)
+
+    async def test_start_stops_when_refused(self):
+        self.bot.command("x")(print)
+        self.replies = [web.json_response({"code": "forbidden"}, status=403)]
+        with self.assertRaises(ApiError):
+            await asyncio.wait_for(self.bot.start(), 5)
+        self.assertEqual((len(self.seen), self.sockets), (1, 0))
+
     async def test_no_commands_leaves_the_list_alone(self):
         await self.bot.prepare()
         self.assertEqual(self.seen, [])
