@@ -71,7 +71,7 @@ class Interaction:
         return await self.answer(**fields)
 
     async def wait(self, **fields):
-        """Say that you are working on it. Send the real answer within fifteen minutes."""
+        """Say that you are working on it. Give the real answer with `edit` within fifteen minutes."""
         return await self.answer(wait=True, **fields)
 
     async def update(self, content=None, **fields):
@@ -90,7 +90,7 @@ class Interaction:
         return await self.answer(choices=choices)
 
     async def edit(self, content=None, **fields):
-        """Change your answer."""
+        """Change your answer, or give the real one after `wait`."""
         if content is not None:
             fields["content"] = content
         return await self.bot.interactions.edit(self.id, self.token, **fields)

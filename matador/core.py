@@ -63,9 +63,12 @@ class Core:
         """Handle a live event. The handler gets the content of the event as a dict.
 
         `READY` comes first, each time the bot connects. Others are `MESSAGE_CREATE`, `MESSAGE_UPDATE`,
-        `MESSAGE_DELETE`, `REACTION_ADD`, `REACTION_REMOVE`, `MEMBER_JOIN`, `MEMBER_LEAVE`, `MEMBER_UPDATE`,
-        `CHANNEL_CREATE`, `CHANNEL_DELETE`, `SERVER_CREATE`, `SERVER_UPDATE`, `SERVER_DELETE`,
-        `TYPING_START`, `PRESENCE_UPDATE`, `DM_CREATE` and `VOICE`.
+        `MESSAGE_DELETE`, `MESSAGE_PURGE`, `REACTION_ADD`, `REACTION_REMOVE`, `MEMBER_JOIN`, `MEMBER_LEAVE`,
+        `MEMBER_UPDATE`, `USER_UPDATE`, `CHANNEL_CREATE`, `CHANNEL_DELETE`, `SERVER_CREATE`, `SERVER_UPDATE`,
+        `SERVER_DELETE`, `TYPING_START`, `PRESENCE_UPDATE`, `DM_CREATE`, `VOICE`, `VOICE_END` and `VOICE_MOVE`.
+
+        `MEMBER_UPDATE` is about someone in one server, such as a new nickname. `USER_UPDATE` is about their
+        account, such as a new name. `VOICE` comes when someone joins a call or their state in it changes.
 
         For `MESSAGE_CREATE` and `MESSAGE_UPDATE` the dict is a `matador.Message`, which you can `reply` to.
         """
