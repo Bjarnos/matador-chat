@@ -17,7 +17,7 @@ examples = ["python-dotenv"]
 voice = ["aiortc>=1.10"]
 
 [project.urls]
-Documentation = "https://bjarnos.github.io/matador-chat/"
+Documentation = "https://matador.bjarnos.dev/"
 Source = "https://github.com/Bjarnos/matador-chat"
 
 [tool.setuptools]
