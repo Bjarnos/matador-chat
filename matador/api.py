@@ -13,32 +13,85 @@ not known for sure; `matador.ApiError` often names the one that is missing.
 """
 
 
+import mimetypes
+from pathlib import Path
+
+
 def _body(body, fields):
     if body is not None and fields:
         raise TypeError("pass either a body or keyword fields, not both")
     return fields or None if body is None else body
 
 
+def _name_and_data(file):
+    return (file.name, file.read_bytes()) if isinstance(file, Path) else file
+
+
 def _content(content, fields):
     return fields if content is None else {"content": content, **fields}
+
+
+class Message(dict):
+    """A message. It is the dict that Matador sent, with methods to act on it.
+
+    `message["content"]` is the text, `message["author"]` who wrote it and `message["channel_id"]` where.
+    """
+
+    def __init__(self, messages, data):
+        super().__init__(data)
+        self._messages = messages
+
+    async def reply(self, content=None, **fields):
+        """Answer this message and return the answer. Takes the same fields as `Messages.send`."""
+        return await self._messages.send(self["channel_id"], content, reply_to=self["id"], **fields)
+
+    async def edit(self, content=None, **fields):
+        """Change this message, if it is your own, and return the new version."""
+        return await self._messages.edit(self["channel_id"], self["id"], content, **fields)
+
+    async def delete(self):
+        return await self._messages.delete(self["channel_id"], self["id"])
+
+    async def react(self, emoji):
+        """Add a reaction, such as `"👍"`."""
+        return await self._messages.react(self["channel_id"], self["id"], emoji)
+
+    async def unreact(self, emoji):
+        return await self._messages.unreact(self["channel_id"], self["id"], emoji)
 
 
 class Group:
     """A set of related API calls."""
 
     def __init__(self, http):
+        self._http = http
         self._request = http.request
 
 
 class Messages(Group):
     """Reading, sending and changing messages."""
 
+    def wrap(self, data):
+        """Turn a dict from Matador into a `Message`."""
+        return Message(self, data) if isinstance(data, dict) else data
+
+    async def _upload_files(self, channel, fields):
+        if not fields.get("files"):
+            return fields
+        files = Files(self._http)
+        ids = [
+            item if isinstance(item, str) else (await files.upload(channel, *_name_and_data(item)))["id"]
+            for item in fields["files"]
+        ]
+        return {**fields, "files": ids}
+
     async def list(self, channel, *, before=None, after=None, around=None):
         """List messages, optionally `before`, `after` or `around` the message with that id."""
-        return await self._request(
+        messages = await self._request(
             "GET", "/channels/{}/messages", channel,
             query={"before": before, "after": after, "around": around},
         )
+        return [self.wrap(message) for message in messages or []]
 
     async def send(self, channel, content=None, **fields):
         """Send a message and return it.
@@ -51,16 +104,27 @@ class Messages(Group):
           "choices": [{"value": "north", "label": "North"}]}`
         - `poll`: such as `{"question": "Tea?", "choices": ["Yes", "No"], "hours": 24}`
         - `reply_to`: the id of the message to answer
+        - `files`: a list of files to attach. Each is a `pathlib.Path`, a tuple such as
+          `("notes.txt", b"Hi")`, or the `id` from `Files.upload`
 
         A bot can send 10 messages in 8 seconds in each channel.
         """
-        return await self._request("POST", "/channels/{}/messages", channel, body=_content(content, fields))
+        fields = await self._upload_files(channel, fields)
+        return self.wrap(
+            await self._request("POST", "/channels/{}/messages", channel, body=_content(content, fields))
+        )
 
     async def edit(self, channel, message, content=None, **fields):
-        """Change a message. Takes the same fields as `send`."""
-        return await self._request(
-            "PATCH", "/channels/{}/messages/{}", channel, message,
-            body=_content(content, fields),
+        """Change a message. Takes the same fields as `send`, except `files`.
+
+        Fields that you leave out stay as they are. An empty list of `cards` or `buttons` removes them.
+        Matador ignores files here.
+        """
+        return self.wrap(
+            await self._request(
+                "PATCH", "/channels/{}/messages/{}", channel, message,
+                body=_content(content, fields),
+            )
         )
 
     async def delete(self, channel, message):
@@ -170,13 +234,12 @@ class Channels(Group):
     async def set_overwrite(self, channel, target, body=None, **fields):
         """Change what one member or role may do in a channel.
 
-        - `target`: the same id as the `target` argument, so pass it in `body`
         - `member`: `True` for a member, `False` for a role
-        - `allow` and `deny`: permissions, as a number written as text
+        - `allow` and `deny`: `matador.Permissions`. Matador needs both; use `Permissions(0)` for none
         """
         return await self._request(
             "PUT", "/channels/{}/overwrites/{}", channel, target,
-            body=_body(body, fields),
+            body={"target": target, **(_body(body, fields) or {})},
         )
 
     async def delete_overwrite(self, channel, target):
@@ -260,9 +323,17 @@ class Dms(Group):
 class Files(Group):
     """Uploading and downloading files."""
 
-    async def upload(self, channel, name, data):
-        """Upload a file to a channel. `data` is its content as bytes."""
-        return await self._request("POST", "/channels/{}/files", channel, query={"name": name}, raw=data)
+    async def upload(self, channel, name, data, content_type=None):
+        """Upload a file to a channel. `data` is its content as bytes.
+
+        This does not send it yet. To do both at once, use the `files` of `Messages.send`.
+        The kind of file follows from its name, unless you pass a `content_type`.
+        """
+        content_type = content_type or mimetypes.guess_type(name)[0]
+        return await self._request(
+            "POST", "/channels/{}/files", channel,
+            query={"name": name}, raw=data, content_type=content_type,
+        )
 
     async def upload_media(self, data, content_type):
         """Upload a PNG, JPEG, WebP or GIF as bytes, for example for an emoji, and return its name."""
@@ -346,6 +417,10 @@ class Servers(Group):
         """Ask Matador for a `badge`, such as `"verified"`, and say `why`."""
         return await self._request("POST", "/servers/{}/ask", server, body=_body(body, fields))
 
+    async def asked(self, server):
+        """Get the request made with `ask_program`, or `None`."""
+        return await self._request("GET", "/servers/{}/ask", server)
+
     async def withdraw_ask(self, server):
         return await self._request("DELETE", "/servers/{}/ask", server)
 
@@ -414,7 +489,7 @@ class Roles(Group):
         """Make a role and return its id.
 
         - `name`
-        - `permissions`: a number written as text; `"0"` gives none
+        - `permissions`: `matador.Permissions`; `Permissions(0)` gives none
         """
         return await self._request("POST", "/servers/{}/roles", server, body=_body(body, fields))
 
@@ -502,15 +577,57 @@ class Hooks(Group):
 
 
 class Voice(Group):
-    """Calls. This only covers the requests; the library does not handle sound."""
+    """Calls. Use `connect` to play sound; the other methods only make the requests."""
+
+    def __init__(self, http):
+        super().__init__(http)
+        self._calls = set()
+
+    async def connect(self, channel):
+        """Join a call and return a `matador.voice.Call`, which can play sound.
+
+        This needs `pip install matador-chat[voice]`. The bot can be in one call at a time, so it leaves
+        the call it was in. The bot cannot hear others.
+        """
+        try:
+            from .voice import Call
+        except ImportError as error:
+            raise ImportError("Calls need more packages: pip install matador-chat[voice]") from error
+        await self._leave_calls()
+        call = Call(self, channel)
+        self._calls.add(call)
+        await call._open()
+        return call
+
+    async def _leave_calls(self):
+        for call in list(self._calls):
+            await call.leave()
+
+    def _call_ended(self, channel):
+        # Someone else ended it, such as a moderator.
+        for call in list(self._calls):
+            if call.channel == channel and call.seat is not None:
+                call._end()
+
+    def _call_moved(self, channel):
+        for call in list(self._calls):
+            if channel is None:  # disconnected by a moderator
+                call._end()
+            else:
+                call._move_to(channel)
 
     async def join(self, channel, body=None, **fields):
+        """Join a call without handling sound; `connect` is easier. `offer` is a WebRTC offer, as SDP text.
+
+        This returns the `answer` as SDP text and your `state`, with your `seat`.
+        """
         return await self._request("PUT", "/voice/{}", channel, body=_body(body, fields))
 
     async def update(self, body=None, **fields):
         return await self._request("PATCH", "/voice", body=_body(body, fields))
 
-    async def leave(self, seat):
+    async def leave(self, seat=None):
+        """Leave the call you are in."""
         return await self._request("DELETE", "/voice", query={"seat": seat})
 
     async def edit_person(self, channel, person, body=None, **fields):
@@ -521,6 +638,10 @@ class Voice(Group):
 
     async def disconnect_person(self, channel, person):
         return await self._request("DELETE", "/channels/{}/voice/{}", channel, person)
+
+    async def ring(self, dm):
+        """Ring the others in a direct message or group chat. You have to `join` its call first."""
+        return await self._request("POST", "/channels/{}/ring", dm)
 
     async def decline_ring(self, channel):
         return await self._request("DELETE", "/channels/{}/ring", channel)
@@ -620,13 +741,29 @@ class Auth(Group):
 
 
 class Account(Group):
-    """The settings of the signed-in user."""
+    """The profile and notifications of the user or bot that is signed in."""
 
     async def me(self):
+        """Get the profile, with settings such as `presence`."""
         return await self._request("GET", "/me")
 
     async def edit_me(self, body=None, **fields):
+        """Change the `name`, `bio`, `status`, `avatar` or `presence`, such as `"idle"`.
+
+        `avatar` is the name of a built-in picture, such as `"star"`, or comes from `Files.upload_media`.
+        """
         return await self._request("PATCH", "/me", body=_body(body, fields))
+
+    async def set_notifications(self, target, body=None, **fields):
+        """Set how much to hear about a channel or server, for example `level="all"`."""
+        return await self._request("PUT", "/notify/{}", target, body=_body(body, fields))
+
+    async def reset_notifications(self, target):
+        return await self._request("DELETE", "/notify/{}", target)
+
+
+class UserAccount(Account):
+    """The settings of the signed-in user. Only for user accounts."""
 
     async def get(self):
         return await self._request("GET", "/account")
@@ -695,16 +832,17 @@ class Account(Group):
         """Get the profile decorations."""
         return await self._request("GET", "/wear")
 
-    async def set_notifications(self, target, body=None, **fields):
-        """Set how much to hear about a channel or server, for example `level="all"`."""
-        return await self._request("PUT", "/notify/{}", target, body=_body(body, fields))
-
-    async def reset_notifications(self, target):
-        return await self._request("DELETE", "/notify/{}", target)
-
 
 class People(Group):
-    """Other users: profiles, friends and blocks."""
+    """Other users."""
+
+    async def bot_card(self, bot):
+        """Get the public details of a bot."""
+        return await self._request("GET", "/bots/{}/card", bot)
+
+
+class UserPeople(People):
+    """Other users: profiles, friends and blocks. Only for user accounts."""
 
     async def get(self, person):
         return await self._request("GET", "/people/{}", person)
@@ -720,10 +858,6 @@ class People(Group):
 
     async def report(self, person, body=None, **fields):
         return await self._request("POST", "/people/{}/report", person, body=_body(body, fields))
-
-    async def bot_card(self, bot):
-        """Get the public details of a bot."""
-        return await self._request("GET", "/bots/{}/card", bot)
 
     async def add_friend(self, body=None, **fields):
         return await self._request("POST", "/friends", body=_body(body, fields))
@@ -760,40 +894,11 @@ class Links(Group):
 class Posts(Group):
     """Public posts on Home, and activity."""
 
-    async def create(self, body=None, **fields):
-        return await self._request("POST", "/posts", body=_body(body, fields))
-
     async def get(self, post):
         return await self._request("GET", "/posts/{}", post)
 
-    async def edit(self, post, body=None, **fields):
-        """Change the `content` of a post."""
-        return await self._request("PATCH", "/posts/{}", post, body=_body(body, fields))
-
-    async def delete(self, post):
-        return await self._request("DELETE", "/posts/{}", post)
-
-    async def like(self, post):
-        return await self._request("PUT", "/posts/{}/like", post)
-
-    async def unlike(self, post):
-        return await self._request("DELETE", "/posts/{}/like", post)
-
     async def likes(self, post):
         return await self._request("GET", "/posts/{}/likes", post)
-
-    async def undo_repost(self, post):
-        return await self._request("DELETE", "/posts/{}/repost", post)
-
-    async def allow(self, post):
-        return await self._request("PUT", "/posts/{}/allow", post)
-
-    async def show_less(self, post):
-        return await self._request("PUT", "/posts/{}/less", post)
-
-    async def report(self, post, body=None, **fields):
-        """Report a post, with a `reason`."""
-        return await self._request("POST", "/posts/{}/report", post, body=_body(body, fields))
 
     async def feed(self, *, view=None, after=None):
         return await self._request("GET", "/feed", query={"view": view, "after": after})
@@ -809,6 +914,39 @@ class Posts(Group):
 
     async def mark_activity_seen(self, body=None, **fields):
         return await self._request("PUT", "/activity/seen", body=_body(body, fields))
+
+
+class UserPosts(Posts):
+    """Public posts on Home, and activity. Only for user accounts."""
+
+    async def create(self, body=None, **fields):
+        return await self._request("POST", "/posts", body=_body(body, fields))
+
+    async def edit(self, post, body=None, **fields):
+        """Change the `content` of a post."""
+        return await self._request("PATCH", "/posts/{}", post, body=_body(body, fields))
+
+    async def delete(self, post):
+        return await self._request("DELETE", "/posts/{}", post)
+
+    async def like(self, post):
+        return await self._request("PUT", "/posts/{}/like", post)
+
+    async def unlike(self, post):
+        return await self._request("DELETE", "/posts/{}/like", post)
+
+    async def undo_repost(self, post):
+        return await self._request("DELETE", "/posts/{}/repost", post)
+
+    async def allow(self, post):
+        return await self._request("PUT", "/posts/{}/allow", post)
+
+    async def show_less(self, post):
+        return await self._request("PUT", "/posts/{}/less", post)
+
+    async def report(self, post, body=None, **fields):
+        """Report a post, with a `reason`."""
+        return await self._request("POST", "/posts/{}/report", post, body=_body(body, fields))
 
 
 class Discover(Group):

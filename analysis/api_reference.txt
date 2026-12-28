@@ -1,0 +1,1382 @@
+Matador API endpoints
+=====================
+
+230 endpoints: 130 for both bots and users, 90 for users only, 6 for bots only and 4 for OAuth apps.
+Paths are relative to https://matador.chat/api/v1. Each {} is an id or name.
+This is unofficial. Matador does not document most of these.
+
+How to read it
+- Bodies are JSON objects with the listed fields, unless they say otherwise. [X] is a list of X
+- Names with a capital, such as Message, are listed under "Types" at the end
+- Request fields are those the web client or this library sends. There can be more, and which
+  ones are required is mostly not known
+- "empty": the web client expects no content
+- "not known": nothing here shows what it is. For responses, the web client often ignores them
+- "(inferred)": a guess from names in the code, not confirmed
+- Ids are numbers written as text
+- Errors have the fields code and message
+
+
+----------------------------------------------------------------------
+/account
+----------------------------------------------------------------------
+
+GET /account
+  For:      users (bots are refused)
+  Response: Safety
+
+DELETE /account
+  For:      users (not tried with a bot)
+  Request:  not known
+  Response: empty
+
+POST /account/codes
+  For:      users (bots are refused)
+  Request:  not known
+  Response: ticket, secret, qr
+
+PUT /account/codes
+  For:      users (bots are refused)
+  Request:  not known
+  Response: list (recovery codes, inferred)
+
+DELETE /account/codes
+  For:      users (bots are refused)
+  Request:  not known
+  Response: not known
+
+PUT /account/email
+  For:      users (bots are refused)
+  Request:  not known
+  Response: not known
+
+GET /account/export
+  For:      users (bots are refused)
+  Response: JSON with the data of the account
+
+GET /account/link/{}
+  For:      users (bots are refused)
+  Response: agent
+
+POST /account/link/{}
+  For:      users (bots are refused)
+  Request:  not known
+  Response: empty
+
+POST /account/passkeys
+  For:      users (bots are refused)
+  Request:  client, auth, key, alg, name
+  Response: empty
+
+POST /account/passkeys/start
+  For:      users (bots are refused)
+  Request:  not known
+  Response: Challenge
+
+DELETE /account/passkeys/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+PUT /account/password
+  For:      users (bots are refused)
+  Request:  not known
+  Response: not known
+
+GET /account/push
+  For:      users (bots are refused)
+  Response: key, apple, google: {project, sender, app, key} (some fields inferred)
+
+PUT /account/push
+  For:      users (bots are refused)
+  Request:  endpoint, key, auth, preview
+  Response: empty
+
+DELETE /account/push
+  For:      users (bots are refused)
+  Request:  not known
+  Response: empty
+
+PUT /account/receipts
+  For:      users (bots are refused)
+  Request:  on
+  Response: Me
+
+PUT /account/social
+  For:      users (bots are refused)
+  Request:  mentions, repost_servers, repost_dms, muted, interests, started
+  Response: Me
+
+POST /account/spare
+  For:      users (bots are refused)
+  Request:  not known
+  Response: list (recovery codes, inferred)
+
+PUT /account/username
+  For:      users (bots are refused)
+  Request:  username
+  Response: Me
+
+POST /account/verify
+  For:      users (bots are refused)
+  Request:  none
+  Response: empty
+
+----------------------------------------------------------------------
+/activity
+----------------------------------------------------------------------
+
+GET /activity
+  For:      both (worked with a bot)
+  Query:    only
+  Response: [Happened]
+
+PUT /activity/seen
+  For:      both (worked with a bot)
+  Request:  not known
+  Response: not known
+
+GET /activity/unread
+  For:      both (worked with a bot)
+  Response: count
+
+----------------------------------------------------------------------
+/admin
+----------------------------------------------------------------------
+
+GET /admin
+  For:      users (only Matador staff)
+  Response: people, online, active, fresh, servers, badged, listed, asking, suspended, flags, early
+
+PUT /admin/featured
+  For:      users (only Matador staff)
+  Request:  [server id]
+  Response: not known
+
+GET /admin/flags
+  For:      users (only Matador staff)
+  Query:    done
+  Response: [Flag]
+
+POST /admin/flags/{}
+  For:      users (only Matador staff)
+  Request:  act (remove | dismiss | uphold)
+  Response: not known
+
+GET /admin/log
+  For:      users (only Matador staff)
+  Response: not known
+
+POST /admin/mail
+  For:      users (only Matador staff)
+  Request:  none
+  Response: empty
+
+GET /admin/people
+  For:      users (only Matador staff)
+  Query:    only, q
+  Response: [AdminPerson]
+
+PATCH /admin/people/{}
+  For:      users (only Matador staff)
+  Request:  suspended, why, staff, gifts
+  Response: empty
+
+GET /admin/servers
+  For:      users (only Matador staff)
+  Query:    only, q
+  Response: [AdminServer]
+
+PATCH /admin/servers/{}
+  For:      users (only Matador staff)
+  Request:  badge, featured, hidden, decline (some fields inferred)
+  Response: not known
+
+DELETE /admin/servers/{}
+  For:      users (only Matador staff)
+  Request:  none
+  Response: not known
+
+GET /admin/site
+  For:      users (only Matador staff)
+  Response: signups, confirm, unlock, mail
+
+PATCH /admin/site
+  For:      users (only Matador staff)
+  Request:  signups, confirm
+  Response: signups, confirm, unlock, mail
+
+----------------------------------------------------------------------
+/apps
+----------------------------------------------------------------------
+
+GET /apps
+  For:      users (bots are refused)
+  Response: [App]
+
+POST /apps
+  For:      users (bots are refused)
+  Request:  name
+  Response: App
+
+GET /apps/{}
+  For:      users (bots are refused)
+  Response: App (inferred)
+
+PATCH /apps/{}
+  For:      users (bots are refused)
+  Request:  name, about, avatar, public, listed, personal, hears: Hears, redirects, endpoint, events
+  Response: App
+
+DELETE /apps/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+GET /apps/{}/commands
+  For:      both (worked with a bot)
+  Response: [Command]
+
+POST /apps/{}/commands
+  For:      both (worked with a bot)
+  Query:    server
+  Request:  name, about, kind (chat | message | person), options: [CommandOption], needs
+  Response: Command
+
+PUT /apps/{}/commands
+  For:      bots (worked with a bot)
+  Query:    server
+  Request:  [{name, about, kind (chat | message | person), options: [CommandOption], needs}] (replaces the whole list)
+  Response: not known
+
+DELETE /apps/{}/commands/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: empty
+
+GET /apps/{}/deliveries
+  For:      users (bots are refused)
+  Response: [Delivery]
+
+POST /apps/{}/deliveries/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+POST /apps/{}/keys/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: key
+
+POST /apps/{}/ping
+  For:      users (bots are refused)
+  Request:  none
+  Response: status
+
+PUT /apps/{}/watch
+  For:      users (bots are refused)
+  Request:  not known
+  Response: empty
+
+----------------------------------------------------------------------
+/auth
+----------------------------------------------------------------------
+
+POST /auth/forgot
+  For:      users (not tried with a bot)
+  Request:  email
+  Response: empty
+
+POST /auth/link
+  For:      users (not tried with a bot)
+  Request:  not known
+  Response: ticket, url, qr
+
+POST /auth/link/claim
+  For:      users (not tried with a bot)
+  Request:  ticket
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+POST /auth/login
+  For:      users (not tried with a bot)
+  Request:  login, password
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+POST /auth/logout
+  For:      users (not tried with a bot)
+  Request:  none
+  Response: empty
+
+POST /auth/passkey
+  For:      users (not tried with a bot)
+  Request:  id, client, auth, sig
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+POST /auth/passkey/start
+  For:      users (not tried with a bot)
+  Request:  not known
+  Response: Challenge
+
+GET /auth/prove
+  For:      users (bots are refused)
+  Response: not known
+
+POST /auth/prove
+  For:      users (bots are refused)
+  Request:  password, or passkey: {id, client, auth, sig}
+  Response: empty
+
+POST /auth/register
+  For:      users (not tried with a bot)
+  Request:  username, email, password, agree
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+POST /auth/reset
+  For:      users (not tried with a bot)
+  Request:  token, password
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+POST /auth/second
+  For:      users (not tried with a bot)
+  Request:  not known
+  Response: Me, or {second} if a two-factor code is needed, or {waiting} if it has to be confirmed first
+
+GET /auth/sessions
+  For:      users (bots are refused)
+  Response: [Session]
+
+DELETE /auth/sessions/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: empty
+
+POST /auth/verify
+  For:      users (not tried with a bot)
+  Request:  token
+  Response: empty
+
+----------------------------------------------------------------------
+/blocks
+----------------------------------------------------------------------
+
+PUT /blocks/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+DELETE /blocks/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/bot
+----------------------------------------------------------------------
+
+GET /bot
+  For:      bots (worked with a bot)
+  Response: id, bot: User, ... (other fields not known; probably those of App)
+
+----------------------------------------------------------------------
+/bots
+----------------------------------------------------------------------
+
+GET /bots/{}/card
+  For:      both (worked with a bot)
+  Response: AppCard
+
+----------------------------------------------------------------------
+/channels
+----------------------------------------------------------------------
+
+PATCH /channels/{}
+  For:      both (worked with a bot)
+  Request:  name, topic, slowmode, seats
+  Response: not known
+
+DELETE /channels/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /channels/{}/commands
+  For:      both (worked with a bot)
+  Response: [{bot: User, commands: [Command]}]
+
+POST /channels/{}/commands/{}
+  For:      users (bots are refused)
+  Request:  options: {name: value}, target, typing
+  Response: Outcome
+
+POST /channels/{}/files
+  For:      both (worked with a bot)
+  Query:    name
+  Request:  the bytes of the file
+  Response: File (its id is confirmed, the rest is inferred)
+
+POST /channels/{}/follow
+  For:      both (worked with a bot)
+  Request:  target (channel id)
+  Response: empty
+
+GET /channels/{}/messages
+  For:      both (worked with a bot)
+  Query:    before, after, around
+  Response: [Message]
+
+POST /channels/{}/messages
+  For:      both (worked with a bot)
+  Request:  content, nonce, reply_to, files: [file id], poll: {question, choices: [text], many, hours}, cards: [Card], buttons: [Button], menus: [Menu]
+  Response: Message
+
+PATCH /channels/{}/messages/{}
+  For:      both (worked with a bot)
+  Request:  content, cards, buttons, menus
+  Response: Message
+
+DELETE /channels/{}/messages/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /channels/{}/messages/{}/edits
+  For:      both (worked with a bot)
+  Response: [{content, at}]
+
+POST /channels/{}/messages/{}/forward
+  For:      both (worked with a bot)
+  Request:  to: [channel id], note
+  Response: [Message]
+
+POST /channels/{}/messages/{}/press
+  For:      users (bots are refused)
+  Request:  button, values
+  Response: Outcome
+
+DELETE /channels/{}/messages/{}/previews
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+POST /channels/{}/messages/{}/publish
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /channels/{}/messages/{}/reactions/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: empty
+
+DELETE /channels/{}/messages/{}/reactions/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: empty
+
+GET /channels/{}/messages/{}/readers
+  For:      both (bots not refused, but not completed in the test)
+  Response: on, read, sent
+
+POST /channels/{}/messages/{}/report
+  For:      both (bots not refused, but not completed in the test)
+  Request:  reason, more, to
+  Response: empty
+
+GET /channels/{}/messages/{}/repost
+  For:      both (worked with a bot)
+  Response: pass (everyone | ask | nobody), place
+
+POST /channels/{}/messages/{}/thread
+  For:      both (worked with a bot)
+  Request:  name
+  Response: Channel
+
+PUT /channels/{}/messages/{}/votes
+  For:      both (worked with a bot)
+  Request:  choices: [position, from 0]
+  Response: empty
+
+PUT /channels/{}/overwrites/{}
+  For:      both (worked with a bot)
+  Request:  target, member (true for a member, false for a role), allow, deny (numbers as text)
+  Response: not known
+
+DELETE /channels/{}/overwrites/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /channels/{}/pins
+  For:      both (worked with a bot)
+  Response: [Message]
+
+PUT /channels/{}/pins/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+DELETE /channels/{}/pins/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /channels/{}/read
+  For:      both (worked with a bot)
+  Request:  message_id
+  Response: empty
+
+POST /channels/{}/ring
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+DELETE /channels/{}/ring
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+GET /channels/{}/threads
+  For:      both (worked with a bot)
+  Response: [{channel: Channel, count, first: Message}]
+
+POST /channels/{}/threads
+  For:      both (worked with a bot)
+  Request:  name, first: {content, ...}
+  Response: Channel
+
+POST /channels/{}/typing
+  For:      both (worked with a bot)
+  Request:  none
+  Response: empty
+
+PUT /channels/{}/unread/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PATCH /channels/{}/voice/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  channel_id (to move them), speaker, ... (other fields not known)
+  Response: not known
+
+DELETE /channels/{}/voice/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/directory
+----------------------------------------------------------------------
+
+GET /directory
+  For:      users (bots are refused)
+  Query:    q
+  Response: [AppCard]
+
+----------------------------------------------------------------------
+/discover
+----------------------------------------------------------------------
+
+GET /discover
+  For:      users (bots are refused)
+  Query:    category, q
+  Response: [Spotted] (inferred)
+
+GET /discover/{}
+  For:      users (bots are refused)
+  Response: Spotted
+
+POST /discover/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: Server
+
+----------------------------------------------------------------------
+/dms
+----------------------------------------------------------------------
+
+POST /dms
+  For:      both (bots not refused, but not completed in the test)
+  Request:  users: [user id]
+  Response: Dm
+
+PATCH /dms/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  name, ... (other fields not known)
+  Response: empty
+
+DELETE /dms/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /dms/{}/users/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: empty
+
+DELETE /dms/{}/users/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/door
+----------------------------------------------------------------------
+
+GET /door
+  For:      both (worked with a bot)
+  Response: signups
+
+----------------------------------------------------------------------
+/feed
+----------------------------------------------------------------------
+
+GET /feed
+  For:      both (worked with a bot)
+  Query:    view, after
+  Response: items: [one of post, servers, people], next
+
+GET /feed/start
+  For:      both (worked with a bot)
+  Query:    interests
+  Response: not known
+
+----------------------------------------------------------------------
+/files
+----------------------------------------------------------------------
+
+GET /files/{}/{}
+  For:      both (worked with a bot)
+  Response: the bytes of the file
+
+----------------------------------------------------------------------
+/friends
+----------------------------------------------------------------------
+
+POST /friends
+  For:      users (bots are refused)
+  Request:  username
+  Response: empty
+
+PUT /friends/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+DELETE /friends/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/gateway
+----------------------------------------------------------------------
+
+GET /gateway
+  For:      both (worked with a bot)
+  Query:    shard
+  Response: WebSocket events: {t: type, d: content}
+
+----------------------------------------------------------------------
+/github
+----------------------------------------------------------------------
+
+GET /github/face/{}
+  For:      users (bots are refused)
+  Response: a picture (inferred)
+
+GET /github/pic
+  For:      users (bots are refused)
+  Query:    u
+  Response: a picture (inferred)
+
+----------------------------------------------------------------------
+/hooks
+----------------------------------------------------------------------
+
+PATCH /hooks/{}
+  For:      both (worked with a bot)
+  Request:  name, ... (other fields not known)
+  Response: Hook
+
+DELETE /hooks/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+POST /hooks/{}/key
+  For:      both (worked with a bot)
+  Request:  none
+  Response: hook: Hook, path
+
+----------------------------------------------------------------------
+/interactions
+----------------------------------------------------------------------
+
+POST /interactions/{}/form
+  For:      both (bots not refused, but not completed in the test)
+  Request:  not known
+  Response: Outcome
+
+POST /interactions/{}/{}
+  For:      bots (bots not refused, but not completed in the test)
+  Request:  content, cards, buttons, menus, private, wait, update, form: Form, choices
+  Response: not known
+
+PATCH /interactions/{}/{}
+  For:      bots (bots not refused, but not completed in the test)
+  Request:  content, cards, buttons, menus, private, wait, update, form: Form, choices (same as POST)
+  Response: not known
+
+DELETE /interactions/{}/{}
+  For:      bots (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/invites
+----------------------------------------------------------------------
+
+GET /invites/{}
+  For:      both (worked with a bot)
+  Response: Invite
+
+POST /invites/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: Server
+
+DELETE /invites/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/links
+----------------------------------------------------------------------
+
+GET /links
+  For:      users (bots are refused)
+  Response: ready, have
+
+PATCH /links/{}
+  For:      users (bots are refused)
+  Request:  shown
+  Response: not known
+
+DELETE /links/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+POST /links/{}/start
+  For:      users (bots are refused)
+  Request:  not known
+  Response: url
+
+----------------------------------------------------------------------
+/me
+----------------------------------------------------------------------
+
+GET /me
+  For:      both (worked with a bot)
+  Response: Me
+
+PATCH /me
+  For:      both (worked with a bot)
+  Request:  name, bio, avatar, status, presence (online | idle | dnd | offline), banner, mood, status_until, presence_until, theme, deco, effect, frame, activity: Activity, tag
+  Response: Me
+
+----------------------------------------------------------------------
+/media
+----------------------------------------------------------------------
+
+POST /media
+  For:      both (worked with a bot)
+  Request:  the bytes of a PNG, JPEG, WebP or GIF
+  Response: the name of the picture, as text
+
+GET /media/{}
+  For:      both (worked with a bot)
+  Response: the bytes of the picture
+
+----------------------------------------------------------------------
+/notify
+----------------------------------------------------------------------
+
+PUT /notify/{}
+  For:      both (worked with a bot)
+  Request:  level (all | mentions | none), until
+  Response: not known
+
+DELETE /notify/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/oauth
+----------------------------------------------------------------------
+
+POST /oauth/agree
+  For:      users (bots are refused)
+  Request:  client_id, redirect_uri, response_type, scope, state, nonce, code_challenge, code_challenge_method, permissions, server_id
+  Response: to
+
+GET /oauth/ask
+  For:      users (bots are refused)
+  Query:    same as the /authorize page: client_id, redirect_uri, response_type, scope, ...
+  Response: app: AppCard, scopes, host
+
+GET /oauth/connected
+  For:      users (bots are refused)
+  Response: [Connected]
+
+DELETE /oauth/connected/{}
+  For:      users (bots are refused)
+  Request:  none
+  Response: not known
+
+GET /oauth/keys
+  For:      both (worked with a bot)
+  Response: not known
+
+GET /oauth/me
+  For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
+  Response: name, picture and, with the email scope, email address (exact field names not known)
+
+POST /oauth/revoke
+  For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
+  Request:  not known
+  Response: not known
+
+GET /oauth/servers
+  For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
+  Response: not known
+
+PUT /oauth/servers/{}
+  For:      bots (needs a bot and an access_token of the user)
+  Request:  access_token
+  Response: not known
+
+POST /oauth/token
+  For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
+  Request:  form fields: grant_type, code, redirect_uri, client_id, code_verifier (and optionally the client secret)
+  Response: access and refresh token; id_token with the openid scope (exact field names not known)
+
+----------------------------------------------------------------------
+/people
+----------------------------------------------------------------------
+
+GET /people/{}
+  For:      users (bots are refused)
+  Response: friends, note, links, followed: Followed
+
+PUT /people/{}/follow
+  For:      users (bots are refused)
+  Request:  none
+  Response: Followed
+
+DELETE /people/{}/follow
+  For:      users (bots are refused)
+  Request:  none
+  Response: Followed
+
+PUT /people/{}/note
+  For:      users (bots are refused)
+  Request:  text
+  Response: not known
+
+POST /people/{}/report
+  For:      users (bots are refused)
+  Request:  reason, more, to
+  Response: empty
+
+----------------------------------------------------------------------
+/post-files
+----------------------------------------------------------------------
+
+POST /post-files
+  For:      users (bots are refused)
+  Query:    name
+  Request:  the bytes of the file
+  Response: File (its id is confirmed, the rest is inferred)
+
+----------------------------------------------------------------------
+/posts
+----------------------------------------------------------------------
+
+POST /posts
+  For:      users (bots are refused)
+  Request:  content, nonce, files, reply_to, audience, answers, quote, said, place, live, server
+  Response: HomePost
+
+GET /posts/{}
+  For:      both (bots not refused, but not completed in the test)
+  Response: post: HomePost, replies: [HomePost]
+
+PATCH /posts/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  content
+  Response: HomePost
+
+DELETE /posts/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /posts/{}/allow
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /posts/{}/less
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /posts/{}/like
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: empty
+
+DELETE /posts/{}/like
+  For:      both (worked with a bot)
+  Request:  none
+  Response: empty
+
+GET /posts/{}/likes
+  For:      both (bots not refused, but not completed in the test)
+  Response: [User]
+
+POST /posts/{}/report
+  For:      both (bots not refused, but not completed in the test)
+  Request:  reason, more, to
+  Response: empty
+
+DELETE /posts/{}/repost
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: empty
+
+----------------------------------------------------------------------
+/search
+----------------------------------------------------------------------
+
+GET /search
+  For:      both (worked with a bot)
+  Query:    q, channel, server, before
+  Response: [{message: Message, channel, channel_id}] (inferred)
+
+----------------------------------------------------------------------
+/servers
+----------------------------------------------------------------------
+
+POST /servers
+  For:      users (bots are refused)
+  Request:  name, icon, kind
+  Response: Server
+
+PATCH /servers/{}
+  For:      both (worked with a bot)
+  Request:  name, icon, welcome_id, about, banner, splash, reposts
+  Response: not known
+
+DELETE /servers/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+GET /servers/{}/apps
+  For:      both (worked with a bot)
+  Response: [AppCard]
+
+GET /servers/{}/ask
+  For:      both (worked with a bot)
+  Response: badge, why, at, or null (inferred)
+
+POST /servers/{}/ask
+  For:      both (bots not refused, but not completed in the test)
+  Request:  badge (verified | partnered | official), why
+  Response: empty
+
+DELETE /servers/{}/ask
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+GET /servers/{}/audit
+  For:      both (worked with a bot)
+  Response: [AuditEntry]
+
+GET /servers/{}/bans
+  For:      both (worked with a bot)
+  Response: [Ban]
+
+PUT /servers/{}/bans/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  reason, hours
+  Response: empty
+
+DELETE /servers/{}/bans/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+POST /servers/{}/channels
+  For:      both (worked with a bot)
+  Request:  name, kind (text | voice | category | announcement | forum | stage), parent_id, only
+  Response: Channel
+
+PUT /servers/{}/channels
+  For:      both (bots not refused, but not completed in the test)
+  Request:  [{id, parent_id}] in the new order
+  Response: not known
+
+POST /servers/{}/emoji
+  For:      both (worked with a bot)
+  Request:  name, picture (from POST /media)
+  Response: empty
+
+DELETE /servers/{}/emoji/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+POST /servers/{}/events
+  For:      both (worked with a bot)
+  Request:  name, about, place, channel_id, starts, ends (starts and ends in seconds since 1970)
+  Response: empty
+
+PUT /servers/{}/events/{}
+  For:      both (worked with a bot)
+  Request:  name, about, place, channel_id, starts, ends (starts and ends in seconds since 1970)
+  Response: empty
+
+DELETE /servers/{}/events/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /servers/{}/events/{}/going
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+DELETE /servers/{}/events/{}/going
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /servers/{}/filters
+  For:      both (worked with a bot)
+  Response: Filters
+
+PUT /servers/{}/filters
+  For:      both (worked with a bot)
+  Request:  words, invites, links, mentions, quiet, exempt
+  Response: not known
+
+PUT /servers/{}/follow
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+DELETE /servers/{}/follow
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /servers/{}/hooks
+  For:      both (worked with a bot)
+  Response: [Hook]
+
+POST /servers/{}/hooks
+  For:      both (worked with a bot)
+  Request:  name, channel_id, ... (other fields not known)
+  Response: hook: Hook, path
+
+GET /servers/{}/invites
+  For:      both (worked with a bot)
+  Response: [InviteInfo]
+
+POST /servers/{}/invites
+  For:      both (worked with a bot)
+  Request:  no fields are needed; optional ones not known
+  Response: Invite
+
+GET /servers/{}/listing
+  For:      both (worked with a bot)
+  Response: Listing
+
+PUT /servers/{}/listing
+  For:      both (bots not refused, but not completed in the test)
+  Request:  shown, picture, blurb, category, traits, link, counts
+  Response: not known
+
+DELETE /servers/{}/members/me
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PATCH /servers/{}/members/{}
+  For:      both (worked with a bot)
+  Request:  nick, quiet
+  Response: empty
+
+DELETE /servers/{}/members/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /servers/{}/members/{}/roles/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+DELETE /servers/{}/members/{}/roles/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /servers/{}/owner
+  For:      both (bots not refused, but not completed in the test)
+  Request:  user_id
+  Response: not known
+
+PUT /servers/{}/pass
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+GET /servers/{}/program
+  For:      both (worked with a bot)
+  Response: ask, needs
+
+POST /servers/{}/read
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+POST /servers/{}/report
+  For:      both (bots not refused, but not completed in the test)
+  Request:  reason, more, to
+  Response: empty
+
+GET /servers/{}/reports
+  For:      both (worked with a bot)
+  Response: [Report]
+
+DELETE /servers/{}/reports/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+POST /servers/{}/roles
+  For:      both (worked with a bot)
+  Request:  name, color, icon, hoist, permissions (number as text), mentionable
+  Response: the id of the role
+
+PUT /servers/{}/roles
+  For:      both (bots not refused, but not completed in the test)
+  Request:  [role id] in the new order
+  Response: not known
+
+PATCH /servers/{}/roles/{}
+  For:      both (worked with a bot)
+  Request:  name, color, icon, hoist, permissions (number as text), mentionable
+  Response: not known
+
+DELETE /servers/{}/roles/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /servers/{}/tag
+  For:      both (bots not refused, but not completed in the test)
+  Request:  text, kind, color, second, back, effect
+  Response: not known
+
+DELETE /servers/{}/tag
+  For:      both (bots not refused, but not completed in the test)
+  Request:  none
+  Response: not known
+
+PUT /servers/{}/vanity
+  For:      both (bots not refused, but not completed in the test)
+  Request:  word
+  Response: not known
+
+----------------------------------------------------------------------
+/threads
+----------------------------------------------------------------------
+
+PATCH /threads/{}
+  For:      both (worked with a bot)
+  Request:  name, closed
+  Response: empty
+
+DELETE /threads/{}
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+PUT /threads/{}/me
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+DELETE /threads/{}/me
+  For:      both (worked with a bot)
+  Request:  none
+  Response: not known
+
+----------------------------------------------------------------------
+/voice
+----------------------------------------------------------------------
+
+PATCH /voice
+  For:      both (bots not refused, but not completed in the test)
+  Request:  mute, deaf, camera, screen, hand
+  Response: VoiceState
+
+DELETE /voice
+  For:      both (worked with a bot)
+  Query:    seat
+  Request:  none
+  Response: not known
+
+PUT /voice/{}
+  For:      both (bots not refused, but not completed in the test)
+  Request:  offer (WebRTC offer as SDP text), mute, deaf
+  Response: answer (SDP text), state: VoiceState
+
+----------------------------------------------------------------------
+/wear
+----------------------------------------------------------------------
+
+GET /wear
+  For:      users (bots are refused)
+  Response: owned, gifts, unlock, early
+
+
+======================================================================
+Types
+======================================================================
+A ? marks a field that the web client accepts as missing. Types without any ? have
+no information about this, unless they say "all required".
+
+Activity
+  kind (playing | listening | watching | streaming | competing | using), name, detail, since, until, auto
+AdminPerson
+  user: User, email, servers, suspended?, seen?, gifts?
+AdminServer
+  id, name, icon, owner: User, members, badge?, vanity?, tag?: Tag, listing: Listing, hidden, featured?, ask?
+App
+  id, about, bot: User, public, listed, personal, hears: Hears, redirects, endpoint, events, servers, people (all required)
+AppCard
+  id, about, bot: User, public, personal, servers, commands: [Command] (all required)
+AuditEntry
+  id, actor?: User, action, target, detail
+  action: such as server.edit, channel.create, member.ban
+Ban
+  user: User, reason, at (all required)
+Button
+  id, label, url, main
+Card
+  title, text, url, color, fields: [{name, value}], footer, picture, preview, git
+Challenge
+  challenge, rp, user?, have?
+Channel
+  id, server_id, name, kind, position, parent_id?, overwrites: [Overwrite], topic, slowmode, seats?, last_message?, last_read?, pings?, joined?
+  kind: text | voice | category | announcement | forum | stage | thread
+Command
+  id?, app_id?, server_id?, kind?, name, about?, options?: [CommandOption], needs?
+CommandOption
+  name, about, kind (text | number | flag | person | channel | role), required, choices, suggest
+Connected
+  id, bot: User, scopes, at, personal (all required)
+Delivery
+  id, event, status, tries, done, next?
+Dm
+  id, group, name, owner_id?, users: [User], last_message?, last_read?, pings?, seen?, latest?
+Emoji
+  id, name, picture
+Event
+  id, creator_id, name, about, place, channel_id, starts, ends, going
+File
+  id, name, kind, size, width, height
+Filters
+  words?, invites?, links?, mentions?, quiet?, exempt?
+Flag
+  id, kind, reason, more, content, files, reporter: User, person?: User, server?, there?, count?, outcome?
+Followed
+  posts?, followers?, following?, you?, back?
+Form
+  id, title, fields: [{id, label, long, ...}]
+Happened
+  key, kind, at, fresh, users: [User], count, post?, message?, server?, channel?
+  The meaning of post, message, server and channel depends on kind
+Hears
+  members, presence, messages
+HomePost
+  id, author: User, server?: Place, content, named?, files?: [File], cards?: [Card], audience, answers, reply_to?, to?, root, likes, replies, reposts, liked, reposted, open, following, edited, gone?, waiting?, quote?: Quote, passed?, live?: Live, crew?
+Hook
+  id, channel_id, name, avatar, creator (all required)
+Invite
+  code, server_id, server_name, server_icon, members, online?, badge?, splash?, about?
+InviteInfo
+  code, creator: User, expires, uses (all required)
+Listing
+  shown?, picture?, blurb?, category?, traits?, link?, counts?
+Live
+  kind, id, server, name, users, count, start, over, joined, picture
+Me
+  email, verified?, confirm?, receipts?, social?: Social, presence, presence_until?
+  Also has every field of User
+Member
+  user: User, roles, presence, joined, nick, quiet
+Menu
+  id, hint, choices: [{value, label}]
+Message
+  id, channel_id, author: User, content, edited, reply_to?: Reply, reactions: [Reaction], nonce?, pinned?, pings?, files?: [File], thread?: ThreadLink
+  May also have: poll: Poll, cards: [Card], buttons: [Button], menus: [Menu], working, via {user_id, command}, mask {name, avatar}, note, forward, named
+Outcome
+  interaction, form: Form, choices
+Overwrite
+  target, member, allow, deny
+Passkey
+  4 fields; their names are not known
+Place
+  id, name, icon, badge
+Poll
+  question, choices: [{text, votes}], many, ends
+Quote
+  author, post_id, server, channel, at, content, named, files, cards, reactions, when, gone
+Reaction
+  emoji, users
+Reply
+  id, author_id, content
+Report
+  id, channel_id, message_id, author: User, reporter: User, content, reason, there (all required)
+Role
+  id, name, color, position, permissions, hoist, mentionable, icon
+Safety
+  email, verified, codes, spare, passkeys: [Passkey], mail?, keys, renames?
+Server
+  id, name, icon, owner_id, roles: [Role], channels: [Channel], members: [Member], emoji: [Emoji], events: [Event], welcome_id?, about?, badge?, banner?, splash?, vanity?, tag?: Tag, reposts?
+Session
+  id, agent, last_seen, current (all required)
+Social
+  mentions, repost_servers, repost_dms, muted, interests, started
+Spotted
+  id, name, icon, badge, picture, blurb, about, category, traits, link, members, online?, tag?: Tag, featured, joined, following?
+Tag
+  server_id, text, kind, color, second, back, effect
+ThreadLink
+  id, name, count
+User
+  id, username, name, avatar, bio, status?, bot?, staff?, banner?, mood?, status_until?, tag?: Tag, theme?, deco?, effect?, frame?, early?, hunter?, activity?: Activity
+VoiceState
+  user_id, channel_id, seat, mute?, deaf?, camera?, screen?, silenced?, deafened?, listener?, hand?, since

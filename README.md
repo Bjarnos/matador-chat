@@ -26,7 +26,7 @@ async def hi(ctx):
 @bot.on("MESSAGE_CREATE")
 async def on_message(message):
     if message["content"] == "ping":
-        await bot.messages.send(message["channel_id"], "pong")
+        await message.reply("pong")
 
 
 bot.run()
@@ -45,8 +45,46 @@ bot.run()
 | `bot.members`, `bot.roles` | `kick`, `ban`, `add_role`, `create` |
 | `bot.servers`, `bot.invites`, `bot.events`, `bot.hooks` | `edit`, `create`, `list` |
 | `bot.files` | `upload` |
+| `bot.account` | `edit_me` for the name, picture and status of the bot |
+| `bot.cache` | `server`, `channel`, `role`, `member`: what the bot can see, without a request |
 
 Commands can answer with cards, buttons, menus and forms. Handle those with `@bot.button(id)`, `@bot.menu(id)` and `@bot.form(id)`.
+
+Commands can also be in the right-click menu of a person or message, under **Apps**:
+
+```python
+@bot.command("Say hello", kind="person")
+async def hello(ctx):
+    await ctx.reply(f"Hello {ctx.target['name']}!")
+
+
+@bot.command("Count letters", kind="message")
+async def count(ctx):
+    await ctx.reply(str(len(ctx.message["content"])), private=True)
+```
+
+A few things that save work:
+
+```python
+from pathlib import Path
+from matador import Permissions
+
+await bot.messages.send(channel_id, "The report", files=[Path("report.pdf")])
+await bot.roles.create(server_id, name="Helper", permissions=Permissions.KICK_MEMBERS | Permissions.MUTE_MEMBERS)
+answer = await bot.wait_for("MESSAGE_CREATE", lambda m: m["channel_id"] == channel_id, timeout=60)
+press = await bot.wait_for_interaction("confirm", timeout=60)
+```
+
+### Calls
+
+Bots can play sound in voice channels and direct messages. Install the extra with `pip install "matador-chat[voice]"`, then:
+
+```python
+async with await bot.voice.connect(channel_id) as call:
+    await call.play("song.mp3")
+```
+
+`play` takes anything FFmpeg can read. In a direct message, `call.ring()` rings the other person. When a moderator moves the bot to another voice channel, it follows and keeps playing. Bots cannot hear others yet.
 
 For anything the library does not cover, use `await bot.request("GET", "/channels/{}/pins", channel_id)`. When Matador refuses a request, it raises `matador.ApiError`.
 
@@ -80,7 +118,7 @@ python examples/official_bot.py
 
 ## Working on the library
 
-You only need the `tests` and `analysis` folders to change the library itself. Run the tests with `python -m unittest tests/test_*.py`. `analysis/README.md` explains how the list of API routes is made. To preview the documentation, run `pip install pdoc` and then `pdoc matador matador.api matador.core`.
+You only need the `tests` and `analysis` folders to change the library itself. Run the tests with `python -m unittest tests/test_*.py`. `analysis/README.md` explains how the list of API routes is made. To preview the documentation, run `pip install pdoc` and then `pdoc matador matador.api matador.core matador.voice`.
 
 ### Releasing
 

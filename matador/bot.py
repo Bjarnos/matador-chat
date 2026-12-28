@@ -20,12 +20,16 @@ class Interaction:
     """Someone using a command, button, menu or form. Handlers get it as their first argument.
 
     Answer within five seconds, or call `wait` first. All the methods that answer take the
-    fields of `matador.api.Messages.send`, and `private=True` to show it only to this person.
+    fields of `matador.api.Messages.send` except `files`, which Matador ignores here, and `private=True` to show it only to this person.
 
     - `kind`: `button`, `menu`, `form` or `suggest`; anything else is a command
     - `name`: the name of the command, or the id of the button, menu or form
     - `options`: what someone filled in for a command or form
     - `values`: what someone picked in a menu
+    - `user`: who did it, such as `ctx.user["id"]`
+    - `server_id`: the server it happened in, if any
+    - `message`: the `matador.Message` that the button or menu is on, or whose menu the command was picked from, if any
+    - `target`: the person whose menu the command was picked from, if any, such as `ctx.target["id"]`
     - `data`: everything Matador sent
     """
 
@@ -38,6 +42,10 @@ class Interaction:
         self.name = data.get("name") or ""
         self.options = _read_options(data.get("options"))
         self.values = data.get("values") or []
+        self.user = data.get("user")
+        self.server_id = data.get("server_id")
+        self.message = bot.messages.wrap(data.get("message"))
+        self.target = data.get("target")
 
     @property
     def argument(self):
@@ -101,6 +109,9 @@ class Bot(Core):
     - `retries`: how often to try again when Matador says to slow down
     """
 
+    account: api.Account
+    people: api.People
+    posts: api.Posts
     commands: api.Commands
     interactions: api.Interactions
 
@@ -108,6 +119,9 @@ class Bot(Core):
         super().__init__(token, **options)
         self.app = app
         self.test_server = test_server
+        self.account = api.Account(self.http)
+        self.people = api.People(self.http)
+        self.posts = api.Posts(self.http)
         self.commands = api.Commands(self.http)
         self.interactions = api.Interactions(self.http)
         self._definitions = []
@@ -153,6 +167,7 @@ class Bot(Core):
         - `suggest`: `True` to ask your `Bot.suggest` handler for choices while someone types
 
         Pass `kind="message"` or `kind="person"` to put the command in the menu of a message or person.
+        The handler finds what was clicked in `Interaction.message` or `Interaction.target`.
 
         When the bot starts, its commands **replace the whole list** of the app.
         """
@@ -184,6 +199,24 @@ class Bot(Core):
         """Offer choices for the options of a command while someone types."""
         return self._handle("suggest", command)
 
+    async def wait_for_interaction(self, id, check=None, *, timeout=None):
+        """Wait until someone uses a button, menu or form, and return the `Interaction`.
+
+        ```python
+        await ctx.reply("Sure?", buttons=[{"id": "sure:yes", "label": "Yes"}, {"id": "sure:no", "label": "No"}])
+        press = await bot.wait_for_interaction("sure", lambda p: p.user["id"] == ctx.user["id"], timeout=60)
+        await press.reply(f"You said {press.argument}", private=True)
+        ```
+
+        Like `button`, waiting for `"sure"` also gets ids such as `"sure:yes"`. What you get here does not
+        go to a handler as well, so you have to answer it. This raises `TimeoutError` if nothing came
+        within `timeout` seconds.
+        """
+        def wanted(ctx):
+            return id in (ctx.name, ctx.name.partition(":")[0]) and (check is None or check(ctx))
+
+        return await self._wait(Interaction, wanted, timeout)
+
     def _left_out(self, handler, ctx):
         # Return None for each option without a value or a default in the handler.
         declared = next((item.get("options", ()) for item in self._definitions if item["name"] == ctx.name), ())
@@ -199,6 +232,8 @@ class Bot(Core):
     def _interact(self, data):
         ctx = Interaction(self, data)
         kind = ctx.kind if ctx.kind in COMPONENTS else "command"
+        if kind in ("button", "menu", "form") and self._wake(Interaction, ctx):
+            return
         handler = self._find_handler(kind, ctx.name)
         if not handler:
             log.warning("No handler for %s %r", kind, ctx.name)

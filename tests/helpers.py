@@ -17,7 +17,8 @@ async def routes_used_by(bot):
             continue
         group._request = record
         for name, method in inspect.getmembers(group, inspect.iscoroutinefunction):
-            if not name.startswith("_"):
+            # connect() makes a real connection; test_voice.py covers it.
+            if not name.startswith("_") and name != "connect":
                 await method(*("1" for _ in required_arguments(method)))
     await bot.me()
     return used

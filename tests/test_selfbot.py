@@ -42,11 +42,17 @@ def routes_in_the_dump():
     return routes
 
 
+def routes_on_the_server():
+    lines = (ROOT / "analysis" / "routes.txt").read_text().splitlines()
+    rows = [line.split() for line in lines if line and not line.startswith("#")]
+    return {(method, path) for methods, path in rows for method in methods.split(",")}
+
+
 class Routes(unittest.IsolatedAsyncioTestCase):
     async def test_every_endpoint_is_covered(self):
         want, have = routes_in_the_dump(), await routes_used_by(SelfBot())
         self.assertEqual(want - have, set(), "missing from the library")
-        self.assertEqual(have - want, set(), "not in the specification")
+        self.assertEqual(have - want - routes_on_the_server(), set(), "not in the specification")
 
 
 class Server(unittest.IsolatedAsyncioTestCase):

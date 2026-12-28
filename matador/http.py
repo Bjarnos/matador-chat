@@ -5,6 +5,8 @@ from urllib.parse import quote
 
 import aiohttp
 
+from .permissions import permissions_as_text
+
 DEFAULT_URL = "https://matador.chat"
 TOO_MANY_REQUESTS = 429
 MAX_RETRY_DELAY = 60
@@ -76,7 +78,7 @@ class Http:
             options["data"] = raw
             options["headers"] = {"Content-Type": content_type or "application/octet-stream"}
         elif body is not None:
-            options["json"] = body
+            options["json"] = permissions_as_text(body)
 
         for attempt in range(self.retries + 1):
             async with self.session.request(method, url, **options) as response:

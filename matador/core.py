@@ -5,6 +5,7 @@ import logging
 import aiohttp
 
 from . import api
+from .cache import Cache
 from .http import DEFAULT_URL, TOO_MANY_REQUESTS, ApiError, Http
 
 log = logging.getLogger("matador")
@@ -16,6 +17,7 @@ CONNECTION_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, OSError)
 class Core:
     """What `matador.Bot` and `matador.SelfBot` share: the API calls, live events and starting up."""
 
+    cache: Cache
     messages: api.Messages
     channels: api.Channels
     threads: api.Threads
@@ -34,6 +36,8 @@ class Core:
         self.shard = shard
         self._events = {}
         self._tasks = set()
+        self._waiters = []
+        self.cache = Cache()
 
         self.messages = api.Messages(self.http)
         self.channels = api.Channels(self.http)
@@ -62,12 +66,48 @@ class Core:
         `MESSAGE_DELETE`, `REACTION_ADD`, `REACTION_REMOVE`, `MEMBER_JOIN`, `MEMBER_LEAVE`, `MEMBER_UPDATE`,
         `CHANNEL_CREATE`, `CHANNEL_DELETE`, `SERVER_CREATE`, `SERVER_UPDATE`, `SERVER_DELETE`,
         `TYPING_START`, `PRESENCE_UPDATE`, `DM_CREATE` and `VOICE`.
+
+        For `MESSAGE_CREATE` and `MESSAGE_UPDATE` the dict is a `matador.Message`, which you can `reply` to.
         """
         def add(handler):
             self._events.setdefault(event, []).append(handler)
             return handler
 
         return add
+
+    async def wait_for(self, event, check=None, *, timeout=None):
+        """Wait for the next live event of a kind and return its content. Use this inside a handler:
+
+        ```python
+        answer = await bot.wait_for("MESSAGE_CREATE", lambda m: m["author"]["id"] == person, timeout=60)
+        ```
+
+        `check` gets the content and says whether it is the one you want. This raises `TimeoutError`
+        if nothing came within `timeout` seconds.
+        """
+        return await self._wait(event, check, timeout)
+
+    async def _wait(self, key, check, timeout):
+        waiter = (key, check, asyncio.get_running_loop().create_future())
+        self._waiters.append(waiter)
+        try:
+            return await asyncio.wait_for(waiter[2], timeout)
+        finally:
+            self._waiters.remove(waiter)
+
+    def _wake(self, key, data):
+        # Hand the data to everyone waiting for it and return whether anyone was.
+        woken = False
+        for wanted, check, future in list(self._waiters):
+            if wanted != key or future.done():
+                continue
+            try:
+                if check is None or check(data):
+                    future.set_result(data)
+                    woken = True
+            except Exception as error:
+                future.set_exception(error)
+        return woken
 
     def _spawn(self, handler, /, *args, **kwargs):
         async def guarded():
@@ -82,8 +122,20 @@ class Core:
 
     def dispatch(self, event):
         """Pass an event on to its handlers."""
-        for handler in self._events.get(event.get("t"), []):
-            self._spawn(handler, event.get("d"))
+        kind, data = event.get("t"), event.get("d")
+        try:
+            self.cache.update(kind, data)
+        except Exception:
+            log.exception("Could not update the cache for %s", kind)
+        if kind in ("MESSAGE_CREATE", "MESSAGE_UPDATE"):
+            data = self.messages.wrap(data)
+        if kind == "VOICE_END" and self.cache.me and data["user_id"] == self.cache.me["id"]:
+            self.voice._call_ended(data["channel_id"])
+        if kind == "VOICE_MOVE":
+            self.voice._call_moved(data["channel_id"])
+        self._wake(kind, data)
+        for handler in self._events.get(kind, []):
+            self._spawn(handler, data)
 
     async def prepare(self):
         """Runs before connecting. Override it to set things up.
@@ -164,7 +216,10 @@ class Core:
 
     async def close(self):
         """Close the connection. `async with` does this for you."""
-        await self.http.close()
+        try:
+            await self.voice._leave_calls()
+        finally:
+            await self.http.close()
 
     async def __aenter__(self):
         return self

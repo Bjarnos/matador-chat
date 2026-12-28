@@ -15,11 +15,11 @@ class SelfBot(Core):
     servers: api.UserServers
     files: api.UserFiles
     auth: api.Auth
-    account: api.Account
+    account: api.UserAccount
     links: api.Links
-    people: api.People
+    people: api.UserPeople
     interactions: api.Forms
-    posts: api.Posts
+    posts: api.UserPosts
     discover: api.Discover
     github: api.Github
     apps: api.Apps
@@ -34,11 +34,11 @@ class SelfBot(Core):
         self.servers = api.UserServers(self.http)
         self.files = api.UserFiles(self.http)
         self.auth = api.Auth(self.http)
-        self.account = api.Account(self.http)
+        self.account = api.UserAccount(self.http)
         self.links = api.Links(self.http)
-        self.people = api.People(self.http)
+        self.people = api.UserPeople(self.http)
         self.interactions = api.Forms(self.http)
-        self.posts = api.Posts(self.http)
+        self.posts = api.UserPosts(self.http)
         self.discover = api.Discover(self.http)
         self.github = api.Github(self.http)
         self.apps = api.Apps(self.http)

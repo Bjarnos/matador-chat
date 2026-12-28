@@ -1,12 +1,13 @@
 import asyncio
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from matador import ApiError, Bot
+from matador import ApiError, Bot, Permissions
 from tests.helpers import routes_used_by
 
 REPORT = Path(__file__).parents[1] / "analysis" / "bot_access.txt"
@@ -146,6 +147,24 @@ class Server(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(self.bot.me(), 5)
         self.assertEqual((caught.exception.status, len(self.seen)), (429, 1))
 
+    async def test_commands_in_menus(self):
+        @self.bot.command("Hello", kind="person")
+        async def hello(ctx):
+            await ctx.reply(ctx.target["name"])
+
+        @self.bot.command("Count", kind="message")
+        async def count(ctx):
+            await ctx.reply(f"{len(ctx.message['content'])} {ctx.target}")
+
+        message = {"id": "5", "channel_id": "2", "author": {"id": "3"}, "content": "four"}
+        await self.talk(
+            {"kind": "command", "name": "Hello", "options": None, "message": None, "target": {"id": "3", "name": "Ann"}},
+            {"kind": "command", "name": "Count", "options": None, "message": message, "target": None},
+            answers=2,
+        )
+        self.assertEqual(self.seen[0][2], [{"name": "Hello", "kind": "person"}, {"name": "Count", "kind": "message"}])
+        self.assertCountEqual(self.answers(), [{"content": "Ann"}, {"content": "4 None"}])
+
     async def test_option_names_and_left_out_options(self):
         @self.bot.command("x", options=[{"name": "handler"}, {"name": "note"}, {"name": "size"}])
         async def x(ctx, handler, note, size=3):
@@ -182,6 +201,83 @@ class Server(unittest.IsolatedAsyncioTestCase):
         self.replies = [web.json_response({"id": "9"})]
         await self.bot.prepare()
         self.assertEqual([seen[:2] for seen in self.seen], [("GET", "/bot"), ("PUT", "/apps/9/commands")])
+
+    async def test_permissions_are_sent_as_text(self):
+        both = Permissions.KICK_MEMBERS | Permissions.SPEAK
+        await self.bot.roles.create("5", name="x", permissions=both)
+        await self.bot.channels.set_overwrite("6", "7", member=False, allow=Permissions(0), deny=both)
+        await self.bot.commands.replace("8", [{"name": "x", "needs": Permissions.SPEAK}])
+        self.assertEqual([body for _, _, body in self.seen], [
+            {"name": "x", "permissions": "2097184"},
+            {"target": "7", "member": False, "allow": "0", "deny": "2097184"},
+            [{"name": "x", "needs": "2097152"}],
+        ])
+        self.assertIn(Permissions.SPEAK, Permissions(int("2097184")))
+
+    async def test_files_are_uploaded_first(self):
+        self.replies = [web.json_response({"id": "1"}), web.json_response({"id": "2"})]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.json"
+            path.write_text("{}")
+            await self.bot.messages.send("5", "hi", files=[path, ("b.json", b"[]"), "3"])
+        self.assertEqual(self.seen, [
+            ("POST", "/channels/5/files?name=a.json", {}),
+            ("POST", "/channels/5/files?name=b.json", []),
+            ("POST", "/channels/5/messages", {"content": "hi", "files": ["1", "2", "3"]}),
+        ])
+
+    async def test_message_methods(self):
+        self.replies = [web.json_response({"id": "6", "channel_id": "5"})]
+        message = await self.bot.messages.send("5", "hi")
+        self.assertEqual(message, {"id": "6", "channel_id": "5"})
+        await message.reply("yes")
+        await message.edit("no")
+        await message.delete()
+        self.assertEqual(self.seen[1:], [
+            ("POST", "/channels/5/messages", {"content": "yes", "reply_to": "6"}),
+            ("PATCH", "/channels/5/messages/6", {"content": "no"}),
+            ("DELETE", "/channels/5/messages/6", None),
+        ])
+
+    async def test_wait_for(self):
+        def message(content):
+            return {"t": "MESSAGE_CREATE", "d": {"id": "6", "channel_id": "5", "content": content}}
+
+        waiting = asyncio.create_task(self.bot.wait_for("MESSAGE_CREATE", lambda m: m["content"] == "b", timeout=5))
+        broken = asyncio.create_task(self.bot.wait_for("MESSAGE_CREATE", lambda m: m["missing"], timeout=5))
+        await asyncio.sleep(0)
+        self.bot.dispatch(message("a"))
+        self.bot.dispatch(message("b"))
+        await (await waiting).reply("ok")
+        self.assertEqual(self.seen[0][2], {"content": "ok", "reply_to": "6"})
+        with self.assertRaises(KeyError):
+            await broken
+        with self.assertRaises(TimeoutError):
+            await self.bot.wait_for("MESSAGE_CREATE", timeout=0.01)
+        self.assertEqual(self.bot._waiters, [])
+
+    async def test_wait_for_interaction_skips_the_handler(self):
+        handled = []
+
+        @self.bot.button("sure")
+        async def sure(ctx):
+            handled.append(ctx.argument)
+
+        def press(name):
+            self.bot.dispatch({"t": "INTERACTION", "d": {"id": "1", "token": "t", "kind": "button", "name": name,
+                                                           "user": {"id": "3"}, "message": {"id": "6", "channel_id": "5"}}})
+
+        waiting = asyncio.create_task(
+            self.bot.wait_for_interaction("sure", lambda ctx: ctx.user["id"] == "3", timeout=5))
+        await asyncio.sleep(0)
+        press("sure:yes")
+        ctx = await waiting
+        self.assertEqual(ctx.argument, "yes")
+        await ctx.message.delete()
+        self.assertEqual(self.seen, [("DELETE", "/channels/5/messages/6", None)])
+        press("sure:no")
+        await asyncio.sleep(0.01)
+        self.assertEqual(handled, ["no"])
 
 
 if __name__ == "__main__":
