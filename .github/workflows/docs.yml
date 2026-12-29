@@ -18,7 +18,8 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pdoc ".[voice]"
-      - run: pdoc ./matador matador.api matador.core matador.voice -o site
+      - run: pdoc ./matador matador.api matador.core matador.voice -o site --logo /icon.svg --logo-link / --favicon /icon.svg
+      - run: cp assets/icon.svg site/icon.svg
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
