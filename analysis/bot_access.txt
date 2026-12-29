@@ -221,7 +221,7 @@ POST    /posts
 POST    /servers
 GET     /wear
 
-# skipped (21): not tried, for the reason given
+# skipped (24): not tried, for the reason given
 DELETE  /account  # could delete the bot
 PUT     /admin/featured  # admin only; GET /admin says 'no'
 POST    /admin/flags/{}  # admin only; GET /admin says 'no'
@@ -243,3 +243,6 @@ POST    /auth/second  # for signing in, so it does not use a bot token
 POST    /auth/verify  # for signing in, so it does not use a bot token
 POST    /oauth/revoke  # for OAuth apps, takes a client secret instead of a bot token
 POST    /oauth/token  # for OAuth apps, takes a client secret instead of a bot token
+POST    /webhooks/{}/{}  # uses the key in the address instead of a bot token
+DELETE  /webhooks/{}/{}/messages/{}  # uses the key in the address instead of a bot token
+PATCH   /webhooks/{}/{}/messages/{}  # uses the key in the address instead of a bot token

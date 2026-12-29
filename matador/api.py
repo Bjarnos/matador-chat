@@ -14,6 +14,7 @@ not known for sure; `matador.ApiError` often names the one that is missing.
 
 
 import mimetypes
+import re
 from pathlib import Path
 
 
@@ -555,14 +556,33 @@ class UserInvites(Invites):
         return await self._request("POST", "/invites/{}", code)
 
 
+def _hook_ids(address):
+    # Only the id and key are used, so that the bot token never goes to another site.
+    match = re.search(r"/webhooks/([^/?#]+)/([^/?#]+)/?$", address)
+    if not match:
+        raise ValueError("this is not the address of a webhook; it should end in /webhooks/<id>/<key>")
+    return match.groups()
+
+
 class Hooks(Group):
-    """Webhooks, which let other services post in a channel."""
+    """Webhooks, which let other services post in a channel.
+
+    ```python
+    hook = await bot.hooks.create(server_id, name="News", channel_id=channel_id)
+    await bot.hooks.send(hook["path"], "Build 12 passed", name="CI")
+    ```
+
+    **Anyone who has the address of a webhook can post with it**, so keep it as safe as a token.
+    """
 
     async def list(self, server):
         return await self._request("GET", "/servers/{}/hooks", server)
 
     async def create(self, server, body=None, **fields):
-        """Make a webhook called `name` that posts in the channel `channel_id`."""
+        """Make a webhook called `name` that posts in the channel `channel_id`.
+
+        The answer has the `hook` and its `path`, the address to `send` to. Matador only shows it once.
+        """
         return await self._request("POST", "/servers/{}/hooks", server, body=_body(body, fields))
 
     async def edit(self, hook, body=None, **fields):
@@ -572,8 +592,36 @@ class Hooks(Group):
         return await self._request("DELETE", "/hooks/{}", hook)
 
     async def new_key(self, hook):
-        """Replace the secret part of the address. The old address stops working."""
+        """Replace the secret part of the address. The old address stops working.
+
+        The new one is in the `path` of the answer.
+        """
         return await self._request("POST", "/hooks/{}/key", hook)
+
+    async def send(self, address, content=None, **fields):
+        """Post a message through a webhook and return it as a dict.
+
+        - `address`: the address you copied from Matador, or the `path` from `create` or `new_key`
+        - `cards`: the same as in `Messages.send`
+        - `name`: the name to show for this message
+
+        A webhook can post 30 times a minute.
+        """
+        return await self._request("POST", "/webhooks/{}/{}", *_hook_ids(address), body=_content(content, fields))
+
+    async def edit_message(self, address, message, content=None, **fields):
+        """Change a message that the webhook with this address posted, and return the new version.
+
+        Send the `cards` again to keep them: unlike with `Messages.edit`, leaving them out removes them.
+        """
+        return await self._request(
+            "PATCH", "/webhooks/{}/{}/messages/{}", *_hook_ids(address), message,
+            body=_content(content, fields),
+        )
+
+    async def delete_message(self, address, message):
+        """Delete a message that the webhook with this address posted."""
+        return await self._request("DELETE", "/webhooks/{}/{}/messages/{}", *_hook_ids(address), message)
 
 
 class Voice(Group):

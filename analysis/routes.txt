@@ -169,6 +169,8 @@ PUT,DELETE               /threads/{}/me
 PATCH,DELETE             /voice
 PUT                      /voice/{}
 GET                      /wear
+POST                     /webhooks/{}/{}
+PATCH,DELETE             /webhooks/{}/{}/messages/{}
 
 # Mentioned by a source, but not a route
 # /github/{}/{}

@@ -10,3 +10,5 @@
 /oauth/revoke
 /channels/{}/files
 /post-files
+/webhooks/{}/{}
+/webhooks/{}/{}/messages/{}

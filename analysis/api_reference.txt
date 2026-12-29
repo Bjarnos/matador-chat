@@ -1,7 +1,7 @@
 Matador API endpoints
 =====================
 
-230 endpoints: 130 for both bots and users, 90 for users only, 6 for bots only and 4 for OAuth apps.
+233 endpoints: 130 for both bots and users, 90 for users only, 6 for bots only, 4 for OAuth apps and 3 for webhooks.
 Paths are relative to https://matador.chat/api/v1. Each {} is an id or name.
 This is unofficial. Matador does not document most of these.
 
@@ -1259,6 +1259,25 @@ PUT /voice/{}
 GET /wear
   For:      users (bots are refused)
   Response: owned, gifts, unlock, early
+
+----------------------------------------------------------------------
+/webhooks
+----------------------------------------------------------------------
+
+POST /webhooks/{}/{}
+  For:      anyone with the address (hook id and key)
+  Request:  text or content, cards, name
+  Response: Message
+
+PATCH /webhooks/{}/{}/messages/{}
+  For:      anyone with the address (hook id and key)
+  Request:  content, cards (leaving out cards removes them), ... (other fields not known)
+  Response: Message
+
+DELETE /webhooks/{}/{}/messages/{}
+  For:      anyone with the address (hook id and key)
+  Request:  none
+  Response: empty
 
 
 ======================================================================

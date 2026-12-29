@@ -28,6 +28,8 @@ class Routes(unittest.IsolatedAsyncioTestCase):
     async def test_every_call_is_open_to_bots(self):
         used = await routes_used_by(Bot("t"))
         self.assertGreater(len(used), 40)
+        # Webhooks have a key in their address and do not need a bot token.
+        used = {(method, route) for method, route in used if not route.startswith("/webhooks/")}
         self.assertEqual(used - routes_open_to_bots(), set())
 
 
@@ -245,6 +247,23 @@ class Server(unittest.IsolatedAsyncioTestCase):
             ("PATCH", "/channels/5/messages/6", {"content": "no"}),
             ("DELETE", "/channels/5/messages/6", None),
         ])
+
+    async def test_posting_through_a_webhook(self):
+        await self.bot.hooks.send("https://matador.chat/api/v1/webhooks/5/key", "hi", name="CI")
+        await self.bot.hooks.send("/api/v1/webhooks/5/key/", cards=[{"title": "x"}])
+        await self.bot.hooks.edit_message("/webhooks/5/key", "6", "new")
+        await self.bot.hooks.delete_message("/webhooks/5/key", "6")
+        self.assertEqual(self.seen, [
+            ("POST", "/webhooks/5/key", {"content": "hi", "name": "CI"}),
+            ("POST", "/webhooks/5/key", {"cards": [{"title": "x"}]}),
+            ("PATCH", "/webhooks/5/key/messages/6", {"content": "new"}),
+            ("DELETE", "/webhooks/5/key/messages/6", None),
+        ])
+        for address in ("5", "/webhooks/5", "https://example.com/hooks/5/key"):
+            with self.assertRaises(ValueError) as caught:
+                await self.bot.hooks.send(address, "hi")
+            self.assertNotIn("example", str(caught.exception))
+        self.assertEqual(len(self.seen), 4)
 
     async def test_wait_for(self):
         def message(content):

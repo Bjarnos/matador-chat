@@ -51,6 +51,9 @@ SKIP = {
     ("POST", "/auth/logout"): "could end the token",
     ("POST", "/oauth/token"): "for OAuth apps, takes a client secret instead of a bot token",
     ("POST", "/oauth/revoke"): "for OAuth apps, takes a client secret instead of a bot token",
+    ("POST", "/webhooks/{}/{}"): "uses the key in the address instead of a bot token",
+    ("DELETE", "/webhooks/{}/{}/messages/{}"): "uses the key in the address instead of a bot token",
+    ("PATCH", "/webhooks/{}/{}/messages/{}"): "uses the key in the address instead of a bot token",
 }
 CANNOT_REMOVE = "this bot could not remove what it makes; give its role Manage channels to test this"
 

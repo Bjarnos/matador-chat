@@ -43,7 +43,8 @@ bot.run()
 | `bot.messages` | `send`, `edit`, `delete`, `react`, `list`, `search` |
 | `bot.channels`, `bot.threads` | `create`, `edit`, `delete`, `typing`, `pin` |
 | `bot.members`, `bot.roles` | `kick`, `ban`, `add_role`, `create` |
-| `bot.servers`, `bot.invites`, `bot.events`, `bot.hooks` | `edit`, `create`, `list` |
+| `bot.servers`, `bot.invites`, `bot.events` | `edit`, `create`, `list` |
+| `bot.hooks` | `create`, `send`, `edit_message`: posting through webhooks |
 | `bot.files` | `upload` |
 | `bot.account` | `edit_me` for the name, picture and status of the bot |
 | `bot.cache` | `server`, `channel`, `role`, `member`: what the bot can see, without a request |

@@ -2,6 +2,8 @@ import inspect
 
 from matador.api import Group
 
+HOOK = "/api/v1/webhooks/1/key"
+
 
 async def routes_used_by(bot):
     # Call every method of a bot without sending anything, and return its (method, route) pairs.
@@ -19,7 +21,7 @@ async def routes_used_by(bot):
         for name, method in inspect.getmembers(group, inspect.iscoroutinefunction):
             # connect() makes a real connection; test_voice.py covers it.
             if not name.startswith("_") and name != "connect":
-                await method(*("1" for _ in required_arguments(method)))
+                await method(*(HOOK if arg.name == "address" else "1" for arg in required_arguments(method)))
     await bot.me()
     return used
 
