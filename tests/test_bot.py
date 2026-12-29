@@ -202,6 +202,13 @@ class Server(unittest.IsolatedAsyncioTestCase):
         await self.bot.prepare()
         self.assertEqual([seen[:2] for seen in self.seen], [("GET", "/bot"), ("PUT", "/apps/9/commands")])
 
+    async def test_ids_cannot_change_the_route(self):
+        self.seen.clear()
+        for id in ("", ".", ".."):
+            with self.assertRaises(ValueError):
+                await self.bot.members.unban("1", id)
+        self.assertEqual(self.seen, [])
+
     async def test_permissions_are_sent_as_text(self):
         both = Permissions.KICK_MEMBERS | Permissions.SPEAK
         await self.bot.roles.create("5", name="x", permissions=both)

@@ -72,7 +72,10 @@ class Http:
 
     async def request(self, method, route, *ids, query=None, body=None, raw=None, content_type=None):
         # Fill the ids into the route's {} and send body as JSON, or raw as it is.
-        url = self.api + route.format(*(quote(str(id), safe="") for id in ids))
+        ids = [str(id) for id in ids]
+        if any(id in ("", ".", "..") for id in ids):  # these would change which route the URL points to
+            raise ValueError(f"{method} {route}: an id cannot be empty, '.' or '..'")
+        url = self.api + route.format(*(quote(id, safe="") for id in ids))
         options = {"params": {key: str(value) for key, value in (query or {}).items() if value is not None}}
         if raw is not None:
             options["data"] = raw
