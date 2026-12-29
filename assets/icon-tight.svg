@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="46 36 420 420" width="512" height="512">
+  
+  <rect width="512" height="512" fill="#9E1B24" />
+
+  
+  <path d="M 152 215 
+           C 95 205, 78 145, 112 96 
+           C 116 90, 124 94, 121 101 
+           C 104 142, 126 172, 172 175 Z" fill="#F6EEDC" />
+  <path d="M 360 215 
+           C 417 205, 434 145, 400 96 
+           C 396 90, 388 94, 391 101 
+           C 408 142, 386 172, 340 175 Z" fill="#F6EEDC" />
+
+  
+
+  
+  <path d="M 206 168 
+           H 306 
+           C 348 168, 372 194, 368 238 
+           L 368 316 
+           C 368 354, 334 378, 290 378 
+           H 222 
+           C 206 378, 192 374, 180 368 
+           L 132 396 
+           L 152 346 
+           C 146 336, 144 326, 144 316 
+           L 144 238 
+           C 140 194, 164 168, 206 168 Z" fill="#F6EEDC" />
+
+  
+  <polyline points="187,230 225,250 187,270" fill="none" stroke="#000000" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="325,230 287,250 325,270" fill="none" stroke="#000000" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round" />
+
+  
+  <circle cx="232" cy="323" r="13" fill="#000000" />
+  <circle cx="280" cy="323" r="13" fill="#000000" />
+
+  
+  <path d="M 232 324 
+           A 34 34 0 1 0 280 324" fill="none" stroke="#E5A93B" stroke-width="14" stroke-linecap="round" />
+</svg>
