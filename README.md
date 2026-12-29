@@ -95,10 +95,14 @@ For anything the library does not cover, use `await bot.request("GET", "/channel
 ```python
 from matador import SelfBot
 
-async with SelfBot() as me:
-    await me.auth.login(login="name", password="password")
-    print(await me.me())
+async def ask_code(mail, problem):
+    return input(f"Code sent to {mail}: ")
+
+async with SelfBot(session_file="session.json") as me:
+    print(await me.sign_in("name", "password", ask_code=ask_code))
 ```
+
+Matador asks for a code each time you sign in with a password. `session_file` keeps you signed in, so you only need a terminal the first time and again when the session ends. Where you cannot keep a file, store the text from `me.session` as a secret and pass it as `SelfBot(session=...)`. **Anyone who has the session can use your account**, so keep it out of your code and out of Git. `me.auth.logout()` ends it.
 
 **Matador's terms say that accounts for bots are made in the developer portal and have to say that they are bots.** Automating a normal account can get it banned, we are not responsible for this.
 
@@ -115,6 +119,8 @@ python examples/official_bot.py
 |---|---|
 | `official_bot.py` | `BOT_TOKEN` |
 | `selfbot.py` | `MATADOR_LOGIN`, `MATADOR_PASSWORD` |
+
+Run `selfbot.py` in a terminal the first time, so you can enter the code. It saves the session in `.matador-session.json`.
 
 ## Working on the library
 

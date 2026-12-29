@@ -1,12 +1,14 @@
 import asyncio
+import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from matador import ApiError, SelfBot
+from matador import ApiError, SelfBot, SignInError
 from tests.helpers import routes_used_by
 
 ROOT = Path(__file__).parents[1]
@@ -159,6 +161,100 @@ class Server(unittest.IsolatedAsyncioTestCase):
         sent = [(method, path, body) for method, path, body, _ in self.seen]
         self.assertEqual(sent, [("POST", "/api/v1/channels/5/messages", b'{"content": "hello"}')])
         self.assertTrue(bot.http._session.closed)
+
+
+class SignIn(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.calls, self.valid, self.asked = [], '"a b"', []
+        self.login_answer = {"second": "t1", "mail": "m@x.com"}
+        app = web.Application()
+        app.router.add_post("/api/v1/auth/login", self.login)
+        app.router.add_post("/api/v1/auth/second", self.second)
+        app.router.add_get("/api/v1/me", self.me)
+        self.server = TestServer(app, host="localhost")  # aiohttp ignores cookies from IP addresses
+        await self.server.start_server()
+        self.addAsyncCleanup(self.server.close)
+        self.url = f"http://localhost:{self.server.port}"
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "state" / "session.json"
+
+    async def login(self, request):
+        self.calls.append("login")
+        return web.json_response(self.login_answer)
+
+    async def second(self, request):
+        body = await request.json()
+        self.calls.append((body["ticket"], body["code"]))
+        if body["code"] != "123456":
+            return web.json_response({"message": "Wrong code"}, status=400)
+        return web.json_response({"id": "1"}, headers={"Set-Cookie": f"session={self.valid}; Path=/; HttpOnly"})
+
+    async def me(self, request):
+        self.calls.append("me")
+        if request.headers.get("Cookie") != f"session={self.valid}":
+            return web.json_response({"message": "Sign in first"}, status=401)
+        headers = {"Set-Cookie": f"session={self.valid}; Path=/"}
+        return web.json_response({"id": "1"}, headers=headers)
+
+    async def ask_code(self, mail, problem):
+        self.asked.append((mail, problem))
+        return " 123456 " if problem else "000000"
+
+    async def sign_in(self, login="me", password="secret", ask_code=None, **options):
+        async with SelfBot(url=self.url, **options) as bot:
+            await bot.sign_in(login, password, ask_code=ask_code or self.ask_code)
+            return bot.session
+
+    async def test_code_then_saved_session(self):
+        await self.sign_in(session_file=self.file)
+        self.assertEqual(self.calls, ["login", ("t1", "000000"), ("t1", "123456"), "me"])
+        self.assertEqual(self.asked, [("m@x.com", None), ("m@x.com", "Wrong code")])
+        self.assertEqual(self.file.stat().st_mode & 0o777, 0o600)
+        self.calls.clear()
+        await self.sign_in(password=None, session_file=self.file)
+        self.assertEqual(self.calls, ["me"])
+
+    async def test_session_text(self):
+        session = await self.sign_in()
+        self.calls.clear()
+        self.assertEqual(await self.sign_in(None, None, session=session), session)
+        self.assertEqual(self.calls, ["me"])
+
+    async def test_ended_session_needs_the_password(self):
+        await self.sign_in(session_file=self.file)
+        self.valid = "new"
+        self.calls.clear()
+        with self.assertRaises(SignInError):
+            await self.sign_in(password=None, session_file=self.file)
+        self.assertEqual(self.calls, ["me"])
+        await self.sign_in(session_file=self.file)
+        self.assertEqual(json.loads(self.file.read_text())["cookies"], {"session": "new"})
+
+    async def test_session_of_another_account_is_not_used(self):
+        await self.sign_in(session_file=self.file)
+        self.calls.clear()
+        await self.sign_in("other", session_file=self.file)
+        self.assertEqual(self.calls[0], "login")
+        self.assertEqual(json.loads(self.file.read_text())["login"], "other")
+
+    async def test_missing_code_or_confirmation(self):
+        async with SelfBot(url=self.url) as bot:
+            with self.assertRaisesRegex(SignInError, "ask_code"):
+                await bot.sign_in("me", "secret")
+            self.login_answer = {"waiting": True}
+            with self.assertRaisesRegex(SignInError, "confirm"):
+                await bot.sign_in("me", "secret")
+            self.assertIsNone(bot.session)
+
+    async def test_damaged_session(self):
+        self.file.parent.mkdir()
+        for text in ("{", "[]", "{}", '{"cookies": []}'):
+            self.file.write_text(text)
+            with self.assertLogs("matador", "WARNING"):
+                self.assertIsNone(SelfBot(session_file=self.file).session)
+            with self.assertRaises(ValueError):
+                SelfBot(session=text)
 
 
 if __name__ == "__main__":

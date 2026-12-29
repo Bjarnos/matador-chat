@@ -1,9 +1,11 @@
 import asyncio
 import json
 import logging
+from http.cookies import Morsel
 from urllib.parse import quote
 
 import aiohttp
+from yarl import URL
 
 from .permissions import permissions_as_text
 
@@ -59,12 +61,37 @@ class Http:
         self.retries = retries
         self._headers = {"Authorization": f"{scheme} {token.strip()}"} if token else {}
         self._session = None
+        self._cookies = {}
 
     @property
     def session(self):
         if self._session is None or self._session.closed:
+            cookies = self.cookies
             self._session = aiohttp.ClientSession(headers=self._headers)
+            self._fill_jar(cookies)
         return self._session
+
+    @property
+    def cookies(self):
+        if self._session is None:
+            return dict(self._cookies)
+        jar = self._session.cookie_jar.filter_cookies(URL(self.api))
+        return {name: cookie.coded_value for name, cookie in jar.items()}
+
+    @cookies.setter
+    def cookies(self, cookies):
+        self._cookies = dict(cookies)
+        if self._session is not None:
+            self._session.cookie_jar.clear()
+            self._fill_jar(cookies)
+
+    def _fill_jar(self, cookies):
+        origin = URL(self.api).origin()
+        for name, value in cookies.items():
+            cookie = Morsel()
+            cookie.set(name, value, value)  # keeps the value exactly as Matador sent it
+            cookie["secure"] = origin.scheme == "https"
+            self._session.cookie_jar.update_cookies({name: cookie}, origin)
 
     async def close(self):
         if self._session:

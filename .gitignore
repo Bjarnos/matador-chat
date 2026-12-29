@@ -1,4 +1,5 @@
 *.env
+.matador-session.json*
 *venv
 __pycache__
 analysis/*

@@ -692,7 +692,7 @@ class Auth(Group):
         """Sign in with `login` (a username or email address) and `password`.
 
         The answer has `second` if the account also needs a two-factor code, and `waiting`
-        if the sign-in has to be confirmed first.
+        if the sign-in has to be confirmed first. `SelfBot.sign_in` handles the code for you.
         """
         return await self._request("POST", "/auth/login", body=_body(body, fields))
 
@@ -703,6 +703,7 @@ class Auth(Group):
         return await self._request("POST", "/auth/logout")
 
     async def second_factor(self, body=None, **fields):
+        """Finish signing in with the `code`. `ticket` is the `second` from the answer to `login`."""
         return await self._request("POST", "/auth/second", body=_body(body, fields))
 
     async def verify_email(self, body=None, **fields):
