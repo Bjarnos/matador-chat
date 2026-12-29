@@ -483,6 +483,18 @@ class Members(Group):
         return await self._request("DELETE", "/servers/{}/bans/{}", server, person)
 
 
+class BotMembers(Members):
+    """Members of a server: roles, kicks and bans."""
+
+    async def add(self, server, access_token):
+        """Add someone to a server that the bot is in.
+
+        They have to sign in to your app with the scope `servers.join` first. `access_token` comes from
+        `matador.OAuthApp.finish`.
+        """
+        return await self._request("PUT", "/oauth/servers/{}", server, body={"access_token": access_token})
+
+
 class Roles(Group):
     """Roles in a server."""
 

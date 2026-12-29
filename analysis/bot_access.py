@@ -104,6 +104,8 @@ def judge(status, text):
         if message.startswith("Bots cannot"):
             return Verdict("no", message)
         return Verdict("role" if "permission" in message else "likely", message)
+    if isinstance(data, dict) and data.get("code") == "bad_token":  # the access_token in the body, not the bot's
+        return Verdict("likely", message)
     if "deserialize" in message or "Content-Type" in message:
         return Verdict("body", message)
     if status in (400, 404, 409, 410, 415, 422):

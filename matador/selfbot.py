@@ -11,7 +11,7 @@ log = logging.getLogger("matador")
 
 
 class SignInError(Exception):
-    """Signing in needs something that was not given, such as a password or a code."""
+    """Signing in did not work, for example because a password or code is missing, or someone refused."""
 
 
 def read_session(text):

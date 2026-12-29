@@ -844,26 +844,26 @@ GET /oauth/keys
 
 GET /oauth/me
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Response: name, picture and, with the email scope, email address (exact field names not known)
+  Response: id, sub, name, preferred_username, picture and, with the email scope, email (inferred)
 
 POST /oauth/revoke
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Request:  not known
-  Response: not known
+  Request:  form fields: token, client_id (and optionally the client secret)
+  Response: empty
 
 GET /oauth/servers
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Response: not known
+  Response: [{id, name, icon, owner (true or false), permissions (number as text)}]
 
 PUT /oauth/servers/{}
   For:      bots (needs a bot and an access_token of the user)
   Request:  access_token
-  Response: not known
+  Response: empty
 
 POST /oauth/token
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
   Request:  form fields: grant_type, code, redirect_uri, client_id, code_verifier (and optionally the client secret)
-  Response: access and refresh token; id_token with the openid scope (exact field names not known)
+  Response: access_token, refresh_token, token_type, expires_in, scope; id_token with the openid scope (inferred)
 
 ----------------------------------------------------------------------
 /people

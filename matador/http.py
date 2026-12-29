@@ -44,7 +44,8 @@ async def read(response, where):
     if response.status < 400:
         return data
     if isinstance(data, dict) and data:
-        raise ApiError(response.status, data.get("code"), data.get("message"), where)
+        raise ApiError(response.status, data.get("code") or data.get("error"),
+                       data.get("message") or data.get("error_description"), where)
     raise ApiError(response.status, None, raw[:200].decode(errors="replace"), where)
 
 
@@ -97,16 +98,19 @@ class Http:
         if self._session:
             await self._session.close()
 
-    async def request(self, method, route, *ids, query=None, body=None, raw=None, content_type=None):
-        # Fill the ids into the route's {} and send body as JSON, or raw as it is.
+    async def request(self, method, route, *ids, query=None, body=None, raw=None, content_type=None, form=None, headers=None):
+        # Fill the ids into the route's {} and send body as JSON, form as a web form, or raw as it is.
         ids = [str(id) for id in ids]
         if any(id in ("", ".", "..") for id in ids):  # these would change which route the URL points to
             raise ValueError(f"{method} {route}: an id cannot be empty, '.' or '..'")
         url = self.api + route.format(*(quote(id, safe="") for id in ids))
         options = {"params": {key: str(value) for key, value in (query or {}).items() if value is not None}}
+        options["headers"] = dict(headers or {})
         if raw is not None:
             options["data"] = raw
-            options["headers"] = {"Content-Type": content_type or "application/octet-stream"}
+            options["headers"]["Content-Type"] = content_type or "application/octet-stream"
+        elif form is not None:
+            options["data"] = form
         elif body is not None:
             options["json"] = permissions_as_text(body)
 

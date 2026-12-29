@@ -42,7 +42,7 @@ bot.run()
 |---|---|
 | `bot.messages` | `send`, `edit`, `delete`, `react`, `list`, `search` |
 | `bot.channels`, `bot.threads` | `create`, `edit`, `delete`, `typing`, `pin` |
-| `bot.members`, `bot.roles` | `kick`, `ban`, `add_role`, `create` |
+| `bot.members`, `bot.roles` | `add`, `kick`, `ban`, `add_role`, `create` |
 | `bot.servers`, `bot.invites`, `bot.events` | `edit`, `create`, `list` |
 | `bot.hooks` | `create`, `send`, `edit_message`: posting through webhooks |
 | `bot.files` | `upload` |
@@ -89,6 +89,36 @@ async with await bot.voice.connect(channel_id) as call:
 
 For anything the library does not cover, use `await bot.request("GET", "/channels/{}/pins", channel_id)`. When Matador refuses a request, it raises `matador.ApiError`.
 
+## Signing in with Matador
+
+`OAuthApp` lets people sign in to your website with their Matador account. Add the address they come back to under **OAuth2** in the developer portal. This example uses the web server of aiohttp:
+
+```python
+from aiohttp import web
+from matador import Bot, OAuthApp
+
+app = OAuthApp("client id", "https://example.com/back", secret="client secret")
+bot = Bot("your bot token")
+
+
+async def sign_in(request):
+    started = app.start("identify", "servers.join")
+    answer = web.HTTPFound(started.url)
+    for name in ("state", "verifier"):
+        answer.set_cookie(name, getattr(started, name), httponly=True, secure=True, samesite="Lax", max_age=600)
+    return answer
+
+
+async def back(request):
+    cookies = request.cookies
+    tokens = await app.finish(request.query, cookies.get("state"), cookies.get("verifier"))
+    person = await app.me(tokens["access_token"])
+    await bot.members.add(server_id, tokens["access_token"])
+    return web.Response(text="Welcome!")
+```
+
+`app.servers` lists the servers of the person (scope `servers`), `app.refresh` gets new tokens and `app.revoke` makes a token stop working.
+
 ## User accounts
 
 `SelfBot` controls a normal account instead of a bot:
@@ -125,7 +155,7 @@ Run `selfbot.py` in a terminal the first time, so you can enter the code. It sav
 
 ## Working on the library
 
-You only need the `tests` and `analysis` folders to change the library itself. Run the tests with `python -m unittest tests/test_*.py`. `analysis/README.md` explains how the list of API routes is made. To preview the documentation, run `pip install pdoc` and then `pdoc ./matador matador.api matador.core matador.voice`.
+You only need the `tests` and `analysis` folders to change the library itself. Run the tests with `python -m unittest tests/test_*.py`. `analysis/README.md` explains how the list of API routes is made. To preview the documentation, run `pip install pdoc` and then `pdoc ./matador matador.api matador.core matador.oauth matador.voice`.
 
 ### Releasing
 

@@ -97,7 +97,7 @@ DELETE  /voice
 
 # role (0): open to bots, but this bot's role lacks the permission
 
-# likely (42): bots are not turned away, but the action itself could not be completed
+# likely (43): bots are not turned away, but the action itself could not be completed
 GET     /channels/{}/messages/{}/readers  # That does not exist, or you cannot see it
 POST    /channels/{}/messages/{}/report  # That does not exist, or you cannot see it
 DELETE  /channels/{}/ring  # That does not exist, or you cannot see it
@@ -113,6 +113,7 @@ POST    /interactions/{}/form  # That form has expired. Start again
 DELETE  /interactions/{}/{}  # That does not exist, or you cannot see it
 PATCH   /interactions/{}/{}  # That does not exist, or you cannot see it
 POST    /interactions/{}/{}  # That does not exist, or you cannot see it
+PUT     /oauth/servers/{}  # That token does not work any more
 DELETE  /posts/{}  # That does not exist, or you cannot see it
 GET     /posts/{}  # That does not exist, or you cannot see it
 PATCH   /posts/{}  # That does not exist, or you cannot see it
@@ -143,10 +144,9 @@ PUT     /voice/{}  # That does not exist, or you cannot see it
 
 # body (0): unclear: the server rejected the request body first
 
-# other (3): needs a different kind of sign-in, or gave an unexpected answer
+# other (2): needs a different kind of sign-in, or gave an unexpected answer
 GET     /oauth/me  # 401 Sign in to continue
 GET     /oauth/servers  # 401 Sign in to continue
-PUT     /oauth/servers/{}  # 401 That token does not work any more
 
 # no (71): bots are not allowed
 GET     /account

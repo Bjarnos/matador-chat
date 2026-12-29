@@ -265,6 +265,11 @@ class Server(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("example", str(caught.exception))
         self.assertEqual(len(self.seen), 4)
 
+    async def test_adding_a_person(self):
+        await self.bot.members.add("5", "abc")
+        self.assertEqual(self.seen, [("PUT", "/oauth/servers/5", {"access_token": "abc"})])
+        self.assertEqual(self.auth, "Bot secret")
+
     async def test_wait_for(self):
         def message(content):
             return {"t": "MESSAGE_CREATE", "d": {"id": "6", "channel_id": "5", "content": content}}

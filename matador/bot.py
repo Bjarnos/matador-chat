@@ -109,6 +109,7 @@ class Bot(Core):
     - `retries`: how often to try again when Matador says to slow down
     """
 
+    members: api.BotMembers
     account: api.Account
     people: api.People
     posts: api.Posts
@@ -119,6 +120,7 @@ class Bot(Core):
         super().__init__(token, **options)
         self.app = app
         self.test_server = test_server
+        self.members = api.BotMembers(self.http)
         self.account = api.Account(self.http)
         self.people = api.People(self.http)
         self.posts = api.Posts(self.http)
