@@ -17,6 +17,8 @@ class Cache:
     Everything is a dict as Matador sends it. Do not change them. The methods return `None` for
     anything the bot does not know.
 
+    With `shard`, this only has the servers of this shard.
+
     A bot only sees other members if **Server members** is on in the developer portal.
     """
 

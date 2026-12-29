@@ -2,8 +2,9 @@ import inspect
 import os
 
 from . import api
-from .core import Core, log
+from .core import Core
 from .http import DEFAULT_URL
+from .logs import log
 
 # Any other kind of interaction is someone using a command.
 COMPONENTS = ("button", "menu", "form", "suggest")
@@ -105,7 +106,8 @@ class Bot(Core):
 
     - `app`: the id of the app. The bot looks it up if you leave it out
     - `test_server`: only add the commands to the server with this id
-    - `shard`: for large bots, such as `(0, 4)` for the first of four connections
+    - `shard`: for large bots, such as `(0, 4)` for the first of four connections. `cache`, `wait_for` and
+      `wait_for_interaction` then only cover what this shard gets, and only shard 0 sends the commands to Matador
     - `retries`: how often to try again when Matador says to slow down
     """
 
@@ -212,7 +214,7 @@ class Bot(Core):
 
         Like `button`, waiting for `"sure"` also gets ids such as `"sure:yes"`. What you get here does not
         go to a handler as well, so you have to answer it. This raises `TimeoutError` if nothing came
-        within `timeout` seconds.
+        within `timeout` seconds. With `shard`, only interactions that this shard gets count.
         """
         def wanted(ctx):
             return id in (ctx.name, ctx.name.partition(":")[0]) and (check is None or check(ctx))
@@ -252,4 +254,5 @@ class Bot(Core):
     async def prepare(self):
         if self._definitions:
             self.app = self.app or (await self.me())["id"]
-            await self.commands.replace(self.app, self._definitions, server=self.test_server)
+            if not self.shard or self.shard[0] == 0:
+                await self.commands.replace(self.app, self._definitions, server=self.test_server)

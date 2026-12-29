@@ -1,13 +1,11 @@
 import json
-import logging
 import os
 from pathlib import Path
 
 from . import api
 from .core import Core
 from .http import TOO_MANY_REQUESTS, ApiError
-
-log = logging.getLogger("matador")
+from .logs import log
 
 
 class SignInError(Exception):

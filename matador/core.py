@@ -7,8 +7,7 @@ import aiohttp
 from . import api
 from .cache import Cache
 from .http import DEFAULT_URL, TOO_MANY_REQUESTS, ApiError, Http
-
-log = logging.getLogger("matador")
+from .logs import current_shard, log
 
 MAX_RECONNECT_DELAY = 60
 CONNECTION_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, OSError)
@@ -32,6 +31,10 @@ class Core:
     hooks: api.Hooks
 
     def __init__(self, token=None, *, url=DEFAULT_URL, scheme="Bot", retries=3, shard=None):
+        if shard is not None:
+            index, count = shard
+            if not 0 <= index < count:
+                raise ValueError(f"Shard ({index}, {count}) does not exist, the first of four is (0, 4)")
         self.http = Http(token, url=url, scheme=scheme, retries=retries)
         self.shard = shard
         self._events = {}
@@ -86,7 +89,7 @@ class Core:
         ```
 
         `check` gets the content and says whether it is the one you want. This raises `TimeoutError`
-        if nothing came within `timeout` seconds.
+        if nothing came within `timeout` seconds. With `shard`, only events of this shard count.
         """
         return await self._wait(event, check, timeout)
 
@@ -195,12 +198,16 @@ class Core:
 
     async def start(self):
         """Connect and handle events until cancelled, then clean up."""
+        shard = current_shard.set(self.shard)
         try:
             await self._prepare()
             await self.listen()
         finally:
-            await self.cancel_handlers()
-            await self.close()
+            try:
+                await self.cancel_handlers()
+                await self.close()
+            finally:
+                current_shard.reset(shard)
 
     async def cancel_handlers(self):
         """Stop all handlers that are still running."""

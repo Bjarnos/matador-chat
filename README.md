@@ -89,6 +89,16 @@ async with await bot.voice.connect(channel_id) as call:
 
 For anything the library does not cover, use `await bot.request("GET", "/channels/{}/pins", channel_id)`. When Matador refuses a request, it raises `matador.ApiError`.
 
+### Sharding
+
+Large bots can spread their servers over several connections. Run one process for each, with its number and the total:
+
+```python
+bot = Bot.from_env(shard=(0, 4))  # the others are (1, 4), (2, 4) and (3, 4)
+```
+
+`bot.cache`, `bot.wait_for` and `bot.wait_for_interaction` only cover the shard they run in. Only shard 0 sends the list of commands to Matador, so start that one too when you change a command. Warnings in the logs begin with the shard, such as `[shard 0/4]`.
+
 ## Signing in with Matador
 
 `OAuthApp` lets people sign in to your website with their Matador account. Add the address they come back to under **OAuth2** in the developer portal. This example uses the web server of aiohttp:

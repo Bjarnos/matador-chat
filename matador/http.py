@@ -1,19 +1,17 @@
 import asyncio
 import json
-import logging
 from http.cookies import Morsel
 from urllib.parse import quote
 
 import aiohttp
 from yarl import URL
 
+from .logs import log
 from .permissions import permissions_as_text
 
 DEFAULT_URL = "https://matador.chat"
 TOO_MANY_REQUESTS = 429
 MAX_RETRY_DELAY = 60
-
-log = logging.getLogger("matador")
 
 
 class ApiError(Exception):

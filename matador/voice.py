@@ -7,7 +7,6 @@ async with await bot.voice.connect(channel_id) as call:
 """
 import asyncio
 import fractions
-import logging
 import os
 import time
 
@@ -16,8 +15,7 @@ from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError, MediaStreamTrack
 
 from .http import ApiError
-
-log = logging.getLogger("matador")
+from .logs import log
 
 RATE = 48000
 FRAME_SAMPLES = 960  # 20 ms

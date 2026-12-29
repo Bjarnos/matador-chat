@@ -197,6 +197,31 @@ class Server(unittest.IsolatedAsyncioTestCase):
         await self.bot.prepare()
         self.assertEqual(self.seen, [])
 
+    async def test_only_the_first_shard_sends_the_commands(self):
+        for shard, sent in ((None, 1), ((0, 4), 1), ((1, 4), 0)):
+            self.seen.clear()
+            async with Bot("secret", url=self.bot.http.api.removesuffix("/api/v1"), shard=shard) as bot:
+                self.replies = [web.json_response({"id": "7"})]
+                bot.command("hi")(None)
+                await bot.prepare()
+            self.assertEqual(bot.app, "7")
+            self.assertEqual([path for method, path, _ in self.seen if method == "PUT"], ["/apps/7/commands"] * sent)
+
+    async def test_impossible_shards_are_refused(self):
+        for shard in ((4, 4), (-1, 4), (0, 0)):
+            with self.subTest(shard), self.assertRaises(ValueError):
+                Bot("secret", shard=shard)
+
+    async def test_logs_show_the_shard(self):
+        with self.assertLogs("matador", "WARNING") as logs:
+            task = asyncio.create_task(self.bot.start())
+            while self.sockets < 2:
+                await asyncio.sleep(0.01)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        for record in logs.records:
+            self.assertTrue(record.getMessage().startswith("[shard 0/4] "), record.getMessage())
+
     async def test_app_id_is_looked_up(self):
         self.bot.app = None
         self.bot.command("x", "y")(print)
