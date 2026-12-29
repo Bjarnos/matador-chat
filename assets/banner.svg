@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="#2A0A14"/>
+  <path d="M1920 0H1330C1180 60 1130 260 960 330C800 395 690 330 520 400C700 430 800 560 980 620C1180 690 1260 900 1400 1080H1920Z" fill="#6E121B"/>
+  <path d="M1920 190C1700 170 1590 300 1440 400C1270 510 1110 440 950 470C840 490 780 540 680 520C820 640 920 690 1060 730C1250 785 1400 940 1520 1080H1920Z" fill="#9E1B24"/>
+  <path d="M1920 500C1780 480 1680 590 1540 660C1390 735 1240 660 1060 620C1200 740 1320 790 1430 850C1540 910 1620 1000 1680 1080H1920Z" fill="#C22F38"/>
+  <path d="M1920 770C1820 750 1760 830 1690 870C1620 910 1560 890 1470 860C1580 930 1690 1010 1740 1080H1920Z" fill="#9E1B24"/>
+  <path d="M1920 190C1700 170 1590 300 1440 400C1270 510 1110 440 950 470C840 490 780 540 680 520" fill="none" stroke="#E5A93B" stroke-width="18" stroke-linecap="round"/>
+  <g fill="none" stroke="#F6EEDC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-16 -22L18 0L-16 22" transform="translate(190 470) rotate(-10) scale(2.2)" opacity=".4"/>
+    <path d="M-18 -30Q-32 -30 -32 -16V-10Q-32 0 -42 0Q-32 0 -32 10V16Q-32 30 -18 30M18 -30Q32 -30 32 -16V-10Q32 0 42 0Q32 0 32 10V16Q32 30 18 30" transform="translate(430 600) rotate(-6) scale(2.2)" opacity=".35"/>
+    <path d="M-14 -28Q-34 0 -14 28M14 -28Q34 0 14 28" transform="translate(720 770) rotate(10) scale(2.2)" opacity=".3"/>
+  </g>
+</svg>
