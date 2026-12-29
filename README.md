@@ -129,7 +129,7 @@ You only need the `tests` and `analysis` folders to change the library itself. R
 ### Releasing
 
 ```
-python scripts/release.py 0.2.0
+python scripts/release.py 1.0.0
 ```
 
 This runs the tests, asks for release notes, updates the version and pushes a tag. GitHub then publishes to PyPI, updates the documentation and creates a release with those notes.

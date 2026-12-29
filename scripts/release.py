@@ -38,7 +38,7 @@ def as_numbers(version):
 
 def check_version(version):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        sys.exit("Write the version as three numbers, such as 0.2.0")
+        sys.exit("Write the version as three numbers, such as 1.0.0")
     if as_numbers(version) < as_numbers(current_version()):
         sys.exit(f"{version} is lower than the current version, {current_version()}")
 
@@ -94,7 +94,7 @@ def set_version(version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("version", help=f"the new version, such as 0.2.0 (now {current_version()})")
+    parser.add_argument("version", help=f"the new version, such as 1.0.0 (now {current_version()})")
     parser.add_argument("-m", "--message", help="the release notes (default: write them in your editor)")
     args = parser.parse_args()
     version, tag = args.version, f"v{args.version}"
