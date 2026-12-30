@@ -11,7 +11,7 @@ COMPONENTS = ("button", "menu", "form", "suggest")
 
 
 def _read_options(raw):
-    # The docs do not show how options arrive, so accept a mapping or a list of named values.
+    # Matador sends a dict, but its docs do not say so, so also accept a list of named values.
     if isinstance(raw, dict):
         return dict(raw)
     return {option.get("name", option.get("id")): option.get("value") for option in raw or []}
@@ -26,6 +26,7 @@ class Interaction:
     - `kind`: `button`, `menu`, `form` or `suggest`; anything else is a command
     - `name`: the name of the command, or the id of the button, menu or form
     - `options`: what someone filled in for a command or form
+    - `typing`: for `suggest`, the name of the option that someone is typing
     - `values`: what someone picked in a menu
     - `user`: who did it, such as `ctx.user["id"]`
     - `server_id`: the server it happened in, if any
@@ -42,6 +43,7 @@ class Interaction:
         self.kind = data.get("kind")
         self.name = data.get("name") or ""
         self.options = _read_options(data.get("options"))
+        self.typing = data.get("typing")
         self.values = data.get("values") or []
         self.user = data.get("user")
         self.server_id = data.get("server_id")
@@ -200,7 +202,10 @@ class Bot(Core):
         return self._handle("form", id)
 
     def suggest(self, command):
-        """Offer choices for the options of a command while someone types."""
+        """Offer choices for the options of a command while someone types.
+
+        `Interaction.typing` is the name of the option, and `Interaction.options` has the text so far.
+        """
         return self._handle("suggest", command)
 
     async def wait_for_interaction(self, id, check=None, *, timeout=None):

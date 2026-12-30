@@ -132,6 +132,27 @@ class Server(unittest.IsolatedAsyncioTestCase):
             ("PATCH", "/channels/5/messages/6%2F..", {"content": "new"}),
         ])
 
+    async def test_command_in_one_server(self):
+        await self.bot.commands.create("7", name="a", server="5")
+        await self.bot.commands.create("7", name="b")
+        await self.bot.commands.replace("7", [], server="5")
+        self.assertEqual(self.seen, [
+            ("POST", "/apps/7/commands", {"name": "a", "server_id": "5"}),
+            ("POST", "/apps/7/commands", {"name": "b"}),
+            ("PUT", "/apps/7/commands?server=5", []),
+        ])
+
+    async def test_suggest_says_which_option_is_typed(self):
+        @self.bot.suggest("find")
+        async def suggest(ctx):
+            await ctx.suggest([f"{ctx.typing}: {ctx.options[ctx.typing]}"])
+
+        self.bot.dispatch({"t": "INTERACTION", "d": {
+            "id": "1", "token": "t", "kind": "suggest", "name": "find", "options": {"word": "al"}, "typing": "word",
+        }})
+        await asyncio.gather(*self.bot._tasks)
+        self.assertEqual(self.seen, [("POST", "/interactions/1/t", {"choices": ["word: al"]})])
+
     async def test_rate_limit_is_retried_then_raised(self):
         def slow():
             return web.json_response({"code": "slow_down"}, status=429, headers={"Retry-After": "0"})

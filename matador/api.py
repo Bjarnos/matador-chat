@@ -136,7 +136,11 @@ class Messages(Group):
         return await self._request("GET", "/channels/{}/messages/{}/edits", channel, message)
 
     async def readers(self, channel, message):
-        """List who has read a message."""
+        """Get who has read a message of your own in a direct message, as a dict.
+
+        `read` has the users who read it, `sent` those it was only sent to, and `on` is whether read receipts are on.
+        In a channel of a server, Matador answers that it does not exist.
+        """
         return await self._request("GET", "/channels/{}/messages/{}/readers", channel, message)
 
     async def forward(self, channel, message, body=None, **fields):
@@ -306,22 +310,26 @@ class Threads(Group):
 
 
 class Dms(Group):
-    """Direct messages and group chats."""
+    """Direct messages and group chats. Bots cannot make groups."""
 
     async def open(self, body=None, **fields):
         """Open a conversation. `users` is a list of user ids."""
         return await self._request("POST", "/dms", body=_body(body, fields))
 
     async def edit(self, dm, body=None, **fields):
+        """Change a group, such as its `name`. This does not work in a conversation with one person."""
         return await self._request("PATCH", "/dms/{}", dm, body=_body(body, fields))
 
     async def leave(self, dm):
+        """Close a conversation with one person, which `open` opens again, or leave a group."""
         return await self._request("DELETE", "/dms/{}", dm)
 
     async def add_person(self, dm, person):
+        """Add someone to a group. This does not work in a conversation with one person."""
         return await self._request("PUT", "/dms/{}/users/{}", dm, person)
 
     async def remove_person(self, dm, person):
+        """Remove someone from a group. This does not work in a conversation with one person."""
         return await self._request("DELETE", "/dms/{}/users/{}", dm, person)
 
 
@@ -332,7 +340,8 @@ class Files(Group):
         """Upload a file to a channel. `data` is its content as bytes.
 
         This does not send it yet. To do both at once, use the `files` of `Messages.send`.
-        The kind of file follows from its name, unless you pass a `content_type`.
+        Matador finds out the kind of file from its content, and ignores its name and `content_type` for this.
+        Text, JSON and PDF files become `application/octet-stream`.
         """
         content_type = content_type or mimetypes.guess_type(name)[0]
         return await self._request(
@@ -366,6 +375,7 @@ class Servers(Group):
         return await self._request("PATCH", "/servers/{}", server, body=_body(body, fields))
 
     async def delete(self, server):
+        """Delete a server. Only its owner can do this, and a bot cannot be the owner."""
         return await self._request("DELETE", "/servers/{}", server)
 
     async def mark_read(self, server):
@@ -376,7 +386,10 @@ class Servers(Group):
         return await self._request("POST", "/servers/{}/report", server, body=_body(body, fields))
 
     async def transfer(self, server, body=None, **fields):
-        """Give the server to the member with the id `user_id`. **You cannot undo this yourself.**"""
+        """Give the server to the member with the id `user_id`. **You cannot undo this yourself.**
+
+        Only its owner can do this, and a bot cannot be the owner.
+        """
         return await self._request("PUT", "/servers/{}/owner", server, body=_body(body, fields))
 
     async def follow(self, server):
@@ -413,6 +426,7 @@ class Servers(Group):
         return await self._request("GET", "/servers/{}/listing", server)
 
     async def set_listing(self, server, body=None, **fields):
+        """Change how the server appears in discovery. This needs a server with a badge."""
         return await self._request("PUT", "/servers/{}/listing", server, body=_body(body, fields))
 
     async def program(self, server):
@@ -430,11 +444,11 @@ class Servers(Group):
         return await self._request("DELETE", "/servers/{}/ask", server)
 
     async def set_vanity(self, server, body=None, **fields):
-        """Choose the `word` in the invite link of the server."""
+        """Choose the `word` in the invite link of the server. This needs a server with a badge."""
         return await self._request("PUT", "/servers/{}/vanity", server, body=_body(body, fields))
 
     async def set_tag(self, server, body=None, **fields):
-        """Set the server tag, with `text`, `kind` and `color`."""
+        """Set the server tag, with `text`, `kind` and `color`. This needs a server with a badge."""
         return await self._request("PUT", "/servers/{}/tag", server, body=_body(body, fields))
 
     async def remove_tag(self, server):
@@ -452,6 +466,7 @@ class UserServers(Servers):
     """Only for user accounts; bots are refused these."""
 
     async def create(self, body=None, **fields):
+        """Make a server and return it. Matador needs both a `name` and an `icon`."""
         return await self._request("POST", "/servers", body=_body(body, fields))
 
 
@@ -459,6 +474,11 @@ class Members(Group):
     """Members of a server: roles, kicks and bans."""
 
     async def edit(self, server, person, body=None, **fields):
+        """Change a member.
+
+        - `nick`: their nickname in this server; empty text removes it
+        - `quiet`: how many minutes they cannot talk, up to 28 days; 0 ends it
+        """
         return await self._request(
             "PATCH", "/servers/{}/members/{}", server, person,
             body=_body(body, fields),
@@ -481,6 +501,10 @@ class Members(Group):
         return await self._request("GET", "/servers/{}/bans", server)
 
     async def ban(self, server, person, body=None, **fields):
+        """Ban someone, optionally with a `reason`.
+
+        `hours` **also deletes their messages**, probably those of the last so many hours. It does not end the ban.
+        """
         return await self._request("PUT", "/servers/{}/bans/{}", server, person, body=_body(body, fields))
 
     async def unban(self, server, person):
@@ -526,7 +550,7 @@ class Events(Group):
     """Planned events in a server."""
 
     async def create(self, server, body=None, **fields):
-        """Plan an event. This returns nothing; the new event is in the next `READY`.
+        """Plan an event. This returns nothing; the new event is in the `events` of `SERVER_UPDATE`.
 
         - `name`
         - `starts` and `ends`: times in seconds since 1970
@@ -722,7 +746,9 @@ class Commands(Group):
 
     async def create(self, app, *, server=None, **fields):
         """Add one command, optionally in one `server` only."""
-        return await self._request("POST", "/apps/{}/commands", app, query={"server": server}, body=fields)
+        if server is not None:
+            fields["server_id"] = server  # unlike PUT, this route ignores ?server=
+        return await self._request("POST", "/apps/{}/commands", app, body=fields)
 
     async def replace(self, app, commands, *, server=None):
         """Replace the whole list of commands. Any command that is not in the new list is removed."""
@@ -902,7 +928,7 @@ class People(Group):
     """Other users."""
 
     async def bot_card(self, bot):
-        """Get the public details of a bot."""
+        """Get the public details of a bot. `bot` is the id of its user, not of its app."""
         return await self._request("GET", "/bots/{}/card", bot)
 
 

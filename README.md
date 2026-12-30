@@ -6,7 +6,7 @@ An async Python library for bots on [Matador](https://matador.chat). It is unoff
 pip install matador-chat
 ```
 
-It needs Python 3.11 or newer. The [documentation](https://matador.bjarnos.dev/) lists everything you can call.
+It needs Python 3.11 or newer. The [documentation](https://matador.bjarnos.dev/) lists everything you can call. For other languages, there are [docs of the API itself](https://matador.bjarnos.dev/api/).
 
 ## Making a bot
 

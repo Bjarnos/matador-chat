@@ -4,12 +4,20 @@ Matador API endpoints
 233 endpoints: 130 for both bots and users, 90 for users only, 6 for bots only, 4 for OAuth apps and 3 for webhooks.
 Paths are relative to https://matador.chat/api/v1. Each {} is an id or name.
 This is unofficial. Matador does not document most of these.
+Last checked: 2026-12-30
 
 How to read it
 - Bodies are JSON objects with the listed fields, unless they say otherwise. [X] is a list of X
 - Names with a capital, such as Message, are listed under "Types" at the end
 - Request fields are those the web client or this library sends. There can be more, and which
   ones are required is mostly not known
+- A field can have a type: text, number, flag (true or false), an id, or a name with a capital.
+  An integer is a whole number. Without a type, it is not known. {} is an object, (a | b) lists the values and ... means that there are more fields
+- "Example" is a body that the server accepted from a bot, with made-up ids. Where the test was not completed, the
+  server only got as far as reading it
+- "Status" is the HTTP status when it works, and "Tested" what happened when a bot really tried it
+- An "or null" field can be null. Times are in seconds since 1970
+- docs/api.md and scripts/api_docs.py turn the endpoints with "Does" into the API docs
 - "empty": the web client expects no content
 - "not known": nothing here shows what it is. For responses, the web client often ignores them
 - "(inferred)": a guess from names in the code, not confirmed
@@ -127,18 +135,27 @@ POST /account/verify
 ----------------------------------------------------------------------
 
 GET /activity
-  For:      both (worked with a bot)
+  Does:     List the activity of this account
+  For:      both
   Query:    only
   Response: [Happened]
+  Status:   200
+  Tested:   worked
 
 PUT /activity/seen
-  For:      both (worked with a bot)
-  Request:  not known
-  Response: not known
+  Does:     Mark the activity as seen
+  For:      both
+  Request:  ... (no fields are needed; optional ones not known)
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /activity/unread
-  For:      both (worked with a bot)
-  Response: count
+  Does:     Count the unread activity
+  For:      both
+  Response: count: integer
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /admin
@@ -234,25 +251,41 @@ DELETE /apps/{}
   Response: not known
 
 GET /apps/{}/commands
-  For:      both (worked with a bot)
+  Does:     List the commands of an app
+  For:      both
   Response: [Command]
+  Note:     A bot finds the id of its app with GET /bot
+  Status:   200
+  Tested:   worked
 
 POST /apps/{}/commands
-  For:      both (worked with a bot)
-  Query:    server
-  Request:  name, about, kind (chat | message | person), options: [CommandOption], needs
+  Does:     Add a command
+  For:      both
+  Request:  name: text, about: text, kind (chat | message | person), options: [CommandOption], needs: text (permissions, a number), server_id (to add it to one server only)
   Response: Command
+  Example:  {"name": "access-test", "about": "Bot access test"}
+  Status:   201
+  Tested:   worked
 
 PUT /apps/{}/commands
-  For:      bots (worked with a bot)
+  Does:     Replace all commands
+  For:      bots
   Query:    server
-  Request:  [{name, about, kind (chat | message | person), options: [CommandOption], needs}] (replaces the whole list)
-  Response: not known
+  Request:  [{name: text, about: text, kind (chat | message | person), options: [CommandOption], needs: text (permissions, a number)}] (replaces the whole list)
+  Response: [Command] (all commands of the app, also those of other places)
+  Note:     Commands that are not in the new list are removed. With `server`, this is about the commands of that server only
+  Note:     An empty list was accepted
+  Status:   200
+  Tested:   worked
+  Note:     Commands that stay keep their ids
 
 DELETE /apps/{}/commands/{}
-  For:      both (worked with a bot)
+  Does:     Delete a command
+  For:      both
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /apps/{}/deliveries
   For:      users (bots are refused)
@@ -374,34 +407,50 @@ DELETE /blocks/{}
 ----------------------------------------------------------------------
 
 GET /bot
-  For:      bots (worked with a bot)
-  Response: id, bot: User, ... (other fields not known; probably those of App)
+  Does:     Get the app of this bot
+  For:      bots
+  Response: App
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /bots
 ----------------------------------------------------------------------
 
 GET /bots/{}/card
-  For:      both (worked with a bot)
+  Does:     Get the public details of a bot
+  For:      both
   Response: AppCard
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /channels
 ----------------------------------------------------------------------
 
 PATCH /channels/{}
-  For:      both (worked with a bot)
-  Request:  name, topic, slowmode, seats
-  Response: not known
+  Does:     Edit a channel
+  For:      both
+  Request:  name: text, topic: text, slowmode: integer (seconds), seats: integer
+  Response: empty
+  Example:  {"topic": "test"}
+  Status:   204
+  Tested:   worked
 
 DELETE /channels/{}
-  For:      both (worked with a bot)
+  Does:     Delete a channel
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /channels/{}/commands
-  For:      both (worked with a bot)
+  Does:     List the commands people can use in a channel
+  For:      both
   Response: [{bot: User, commands: [Command]}]
+  Status:   200
+  Tested:   worked
 
 POST /channels/{}/commands/{}
   For:      users (bots are refused)
@@ -409,44 +458,78 @@ POST /channels/{}/commands/{}
   Response: Outcome
 
 POST /channels/{}/files
-  For:      both (worked with a bot)
+  Does:     Upload a file
+  For:      both
   Query:    name
   Request:  the bytes of the file
-  Response: File (its id is confirmed, the rest is inferred)
+  Response: File
+  Note:     `name` is the file name. Matador finds out the `kind` from the content, and ignores the name and the Content-Type header for this. Text, JSON and PDF files become `application/octet-stream`
+  Note:     This does not send the file yet. Put its `id` in the `files` of a message
+  Status:   201
+  Tested:   worked
 
 POST /channels/{}/follow
-  For:      both (worked with a bot)
-  Request:  target (channel id)
+  Does:     Follow an announcement channel
+  For:      both
+  Request:  target: channel id
   Response: empty
+  Note:     Announcements are then reposted in the channel with the id `target`
+  Example:  {"target": "1"}
+  Status:   204
+  Tested:   worked
 
 GET /channels/{}/messages
-  For:      both (worked with a bot)
+  Does:     List messages
+  For:      both
   Query:    before, after, around
   Response: [Message]
+  Status:   200
+  Tested:   worked
 
 POST /channels/{}/messages
-  For:      both (worked with a bot)
-  Request:  content, nonce, reply_to, files: [file id], poll: {question, choices: [text], many, hours}, cards: [Card], buttons: [Button], menus: [Menu]
+  Does:     Send a message
+  For:      both
+  Request:  content: text, nonce: text, reply_to: message id, files: [file id], poll: {question: text, choices: [text], many: flag, hours: integer}, cards: [Card], buttons: [Button], menus: [Menu]
   Response: Message
+  Note:     A bot can send 10 messages in 8 seconds in each channel
+  Note:     A message can have up to 10 cards, 25 buttons and 5 menus
+  Example:  {"content": "Hi", "buttons": [{"id": "access-test", "label": "Test"}]}
+  Status:   201
+  Tested:   worked
 
 PATCH /channels/{}/messages/{}
-  For:      both (worked with a bot)
-  Request:  content, cards, buttons, menus
+  Does:     Edit a message
+  For:      both
+  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu]
   Response: Message
+  Note:     Fields that you leave out stay as they are. An empty list of `cards` or `buttons` removes them. Files are ignored
+  Example:  {"content": "Edited", "buttons": [{"id": "access-test", "label": "Test"}]}
+  Status:   200
+  Tested:   worked
 
 DELETE /channels/{}/messages/{}
-  For:      both (worked with a bot)
+  Does:     Delete a message
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /channels/{}/messages/{}/edits
-  For:      both (worked with a bot)
-  Response: [{content, at}]
+  Does:     List earlier versions of a message
+  For:      both
+  Response: [{content: text, at: integer}]
+  Status:   200
+  Tested:   worked
 
 POST /channels/{}/messages/{}/forward
-  For:      both (worked with a bot)
-  Request:  to: [channel id], note
+  Does:     Forward a message
+  For:      both
+  Request:  to: [channel id], note: text
   Response: [Message]
+  Example:  {"to": ["1"]}
+  Status:   200
+  Tested:   worked
 
 POST /channels/{}/messages/{}/press
   For:      users (bots are refused)
@@ -454,115 +537,198 @@ POST /channels/{}/messages/{}/press
   Response: Outcome
 
 DELETE /channels/{}/messages/{}/previews
-  For:      both (worked with a bot)
+  Does:     Remove the link previews of a message
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /channels/{}/messages/{}/publish
-  For:      both (worked with a bot)
+  Does:     Publish an announcement
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Note:     It goes to the channels that follow this one
+  Status:   204
+  Tested:   worked
 
 PUT /channels/{}/messages/{}/reactions/{}
-  For:      both (worked with a bot)
+  Does:     Add a reaction
+  For:      both
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   worked
+  Note:     The emoji is part of the address, so percent-encode it: 👍 is `%F0%9F%91%8D`. For an emoji of the server, use its name between colons, such as `:wave:`
 
 DELETE /channels/{}/messages/{}/reactions/{}
-  For:      both (worked with a bot)
+  Does:     Remove your reaction
+  For:      both
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /channels/{}/messages/{}/readers
-  For:      both (bots not refused, but not completed in the test)
-  Response: on, read, sent
+  Does:     See who has read a message
+  For:      both
+  Response: on: flag, read: [User], sent: [User]
+  Status:   200
+  Tested:   worked
+  Note:     This only works for your own messages. It worked in a direct message. In a channel of a server, it gave a 404
 
 POST /channels/{}/messages/{}/report
-  For:      both (bots not refused, but not completed in the test)
-  Request:  reason, more, to
+  Does:     Report a message
+  For:      both
+  Request:  reason: text (such as Something else), more: text (details), to: text (empty for the moderators of the server)
   Response: empty
+  Example:  {"reason": "test"}
+  Status:   201
+  Tested:   worked
 
 GET /channels/{}/messages/{}/repost
-  For:      both (worked with a bot)
-  Response: pass (everyone | ask | nobody), place
+  Does:     Get whether a message may be reposted
+  For:      both
+  Response: pass (everyone | ask | nobody), place: flag
+  Status:   200
+  Tested:   worked
 
 POST /channels/{}/messages/{}/thread
-  For:      both (worked with a bot)
-  Request:  name
+  Does:     Start a thread on a message
+  For:      both
+  Request:  name: text
   Response: Channel
+  Example:  {"name": "bot-access-test-2"}
+  Status:   201
+  Tested:   worked
 
 PUT /channels/{}/messages/{}/votes
-  For:      both (worked with a bot)
-  Request:  choices: [position, from 0]
+  Does:     Vote in a poll
+  For:      both
+  Request:  choices: [number] (positions, where 0 is the first choice)
   Response: empty
+  Note:     In the live event `VOTE`, an empty list means that someone took their vote back
+  Example:  {"choices": [0]}
+  Status:   204
+  Tested:   worked
 
 PUT /channels/{}/overwrites/{}
-  For:      both (worked with a bot)
-  Request:  target, member (true for a member, false for a role), allow, deny (numbers as text)
-  Response: not known
+  Does:     Set what a member or role may do in a channel
+  For:      both
+  Request:  target: user or role id, member: flag (true for a member, false for a role), allow: text (a number), deny: text (a number)
+  Response: empty
+  Note:     `allow` and `deny` are both needed. Use `"0"` for none
+  Example:  {"target": "1", "member": true, "allow": "0", "deny": "0"}
+  Status:   204
+  Tested:   worked
 
 DELETE /channels/{}/overwrites/{}
-  For:      both (worked with a bot)
+  Does:     Remove the overwrite of a member or role
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /channels/{}/pins
-  For:      both (worked with a bot)
+  Does:     List pinned messages
+  For:      both
   Response: [Message]
+  Status:   200
+  Tested:   worked
 
 PUT /channels/{}/pins/{}
-  For:      both (worked with a bot)
+  Does:     Pin a message
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 DELETE /channels/{}/pins/{}
-  For:      both (worked with a bot)
+  Does:     Unpin a message
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /channels/{}/read
-  For:      both (worked with a bot)
+  Does:     Mark a channel as read
+  For:      both
   Request:  message_id
   Response: empty
+  Example:  {"message_id": "1"}
+  Status:   204
+  Tested:   worked
 
 POST /channels/{}/ring
-  For:      both (bots not refused, but not completed in the test)
-  Request:  none
-  Response: not known
-
-DELETE /channels/{}/ring
-  For:      both (bots not refused, but not completed in the test)
-  Request:  none
-  Response: not known
-
-GET /channels/{}/threads
-  For:      both (worked with a bot)
-  Response: [{channel: Channel, count, first: Message}]
-
-POST /channels/{}/threads
-  For:      both (worked with a bot)
-  Request:  name, first: {content, ...}
-  Response: Channel
-
-POST /channels/{}/typing
-  For:      both (worked with a bot)
+  Does:     Ring the others in a direct message
+  For:      both
   Request:  none
   Response: empty
+  Note:     You have to join the call first. This is for direct messages and group chats
+  Status:   204
+  Tested:   worked
+
+DELETE /channels/{}/ring
+  Does:     Decline a ring
+  For:      both
+  Request:  none
+  Response: empty
+  Status:   204
+  Tested:   worked
+
+GET /channels/{}/threads
+  Does:     List threads
+  For:      both
+  Response: [{channel: Channel, count: integer, first: Message}]
+  Status:   200
+  Tested:   worked
+
+POST /channels/{}/threads
+  Does:     Start a thread or forum post
+  For:      both
+  Request:  name: text, first: {content: text, ...}
+  Response: Channel
+  Note:     In a forum this makes a post
+  Example:  {"name": "bot-access-test", "first": {"content": "test"}}
+  Status:   201
+  Tested:   worked
+
+POST /channels/{}/typing
+  Does:     Show that you are typing
+  For:      both
+  Request:  none
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /channels/{}/unread/{}
-  For:      both (worked with a bot)
+  Does:     Mark a channel as unread from a message
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PATCH /channels/{}/voice/{}
-  For:      both (bots not refused, but not completed in the test)
-  Request:  channel_id (to move them), speaker, ... (other fields not known)
-  Response: not known
+  Does:     Change or move someone in a call
+  For:      both
+  Request:  channel_id (to move them), silenced: flag, deafened: flag, speaker: flag (on a stage)
+  Response: empty
+  Note:     Someone who is moved gets the event `VOICE_MOVE` and has to join the other call themselves
+  Status:   204
+  Tested:   worked
 
 DELETE /channels/{}/voice/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Disconnect someone from a call
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /directory
@@ -596,59 +762,87 @@ POST /discover/{}
 ----------------------------------------------------------------------
 
 POST /dms
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Open a direct message or group chat
+  For:      both
   Request:  users: [user id]
   Response: Dm
+  Example:  {"users": ["1"]}
+  Status:   200
+  Tested:   worked with one person. Groups are refused: "Groups are for friends"
 
 PATCH /dms/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Edit a group chat
+  For:      both
   Request:  name, ... (other fields not known)
   Response: empty
+  Tested:   refused outside a group, and bots cannot make groups: "Groups are for friends"
 
 DELETE /dms/{}
-  For:      both (bots not refused, but not completed in the test)
-  Request:  none
-  Response: not known
-
-PUT /dms/{}/users/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Leave a conversation
+  For:      both
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   worked
+  Note:     This closes a conversation with one person. POST /dms opens the same one again
+
+PUT /dms/{}/users/{}
+  Does:     Add someone to a group chat
+  For:      both
+  Request:  none
+  Response: empty
+  Tested:   refused outside a group, and bots cannot make groups: "Groups are for friends"
 
 DELETE /dms/{}/users/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Remove someone from a group chat
+  For:      both
   Request:  none
   Response: not known
+  Tested:   refused outside a group, and bots cannot make groups: "Groups are for friends"
 
 ----------------------------------------------------------------------
 /door
 ----------------------------------------------------------------------
 
 GET /door
-  For:      both (worked with a bot)
-  Response: signups
+  Does:     Get whether new accounts can be made
+  For:      both
+  Response: signups: flag (whether new accounts can be made)
+  Status:   200
+  Tested:   worked
+  Note:     This works without a token
 
 ----------------------------------------------------------------------
 /feed
 ----------------------------------------------------------------------
 
 GET /feed
-  For:      both (worked with a bot)
+  Does:     Get the feed of posts
+  For:      both
   Query:    view, after
-  Response: items: [one of post, servers, people], next
+  Response: items: [{t (post | servers | people), d: any (a HomePost, [Spotted] or [Suggested])}], next: text or null (send it as after to get more)
+  Status:   200
+  Tested:   worked
 
 GET /feed/start
-  For:      both (worked with a bot)
+  Does:     Get the feed for new accounts
+  For:      both
   Query:    interests
-  Response: not known
+  Response: servers: [Spotted], people: [Suggested]
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /files
 ----------------------------------------------------------------------
 
 GET /files/{}/{}
-  For:      both (worked with a bot)
+  Does:     Download a file
+  For:      both
   Response: the bytes of the file
+  Status:   200
+  Tested:   worked
+  Note:     Without a token this is refused
 
 ----------------------------------------------------------------------
 /friends
@@ -674,9 +868,12 @@ DELETE /friends/{}
 ----------------------------------------------------------------------
 
 GET /gateway
+  Does:     Receive live events
   For:      both (worked with a bot)
   Query:    shard
   Response: WebSocket events: {t: type, d: content}
+  Note:     This is a WebSocket. See "Live events"
+  Note:     `shard` is the number of this connection and the total, such as `0,4` for the first of four
 
 ----------------------------------------------------------------------
 /github
@@ -696,51 +893,79 @@ GET /github/pic
 ----------------------------------------------------------------------
 
 PATCH /hooks/{}
-  For:      both (worked with a bot)
-  Request:  name, ... (other fields not known)
+  Does:     Edit a webhook
+  For:      both
+  Request:  name: text, channel_id, avatar: text (from POST /media)
   Response: Hook
+  Example:  {"name": "bot-access-test"}
+  Status:   200
+  Tested:   worked
 
 DELETE /hooks/{}
-  For:      both (worked with a bot)
+  Does:     Delete a webhook
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /hooks/{}/key
-  For:      both (worked with a bot)
+  Does:     Replace the key of a webhook
+  For:      both
   Request:  none
-  Response: hook: Hook, path
+  Response: hook: Hook, path: text
+  Note:     The old address stops working. The new one is in `path`
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /interactions
 ----------------------------------------------------------------------
 
 POST /interactions/{}/form
-  For:      both (bots not refused, but not completed in the test)
-  Request:  not known
+  Does:     Send in a form
+  For:      both
+  Request:  ... (one field for each field of the form: its id with the text as value)
   Response: Outcome
+  Tested:   refused: "That form has expired". This is what the web client sends when a person fills in a form
 
 POST /interactions/{}/{}
-  For:      bots (bots not refused, but not completed in the test)
-  Request:  content, cards, buttons, menus, private, wait, update, form: Form, choices
-  Response: not known
+  Does:     Answer an interaction
+  For:      bots
+  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu], private: flag, wait: flag, update: flag, form: Form, choices: [text]
+  Response: Message (or null for a form or choices)
+  Note:     Answer within 5 seconds, or send `wait` as `true` and give the real answer with PATCH within 15 minutes
+  Note:     `private` only shows the answer to the person. `update` changes the message that the button is on. `form` opens a form. `choices` offers choices while someone types an option. Files are ignored
+  Status:   200
+  Tested:   worked
+  Note:     `choices` is a list of texts
 
 PATCH /interactions/{}/{}
-  For:      bots (bots not refused, but not completed in the test)
-  Request:  content, cards, buttons, menus, private, wait, update, form: Form, choices (same as POST)
-  Response: not known
+  Does:     Edit an answer
+  For:      bots
+  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu], private: flag, wait: flag, update: flag, form: Form, choices: [text] (same as POST)
+  Response: Message
+  Status:   200
+  Tested:   worked
 
 DELETE /interactions/{}/{}
-  For:      bots (bots not refused, but not completed in the test)
+  Does:     Delete an answer
+  For:      bots
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /invites
 ----------------------------------------------------------------------
 
 GET /invites/{}
-  For:      both (worked with a bot)
+  Does:     Get an invite
+  For:      both
   Response: Invite
+  Status:   200
+  Tested:   worked
 
 POST /invites/{}
   For:      users (bots are refused)
@@ -748,9 +973,12 @@ POST /invites/{}
   Response: Server
 
 DELETE /invites/{}
-  For:      both (worked with a bot)
+  Does:     Delete an invite
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /links
@@ -780,40 +1008,63 @@ POST /links/{}/start
 ----------------------------------------------------------------------
 
 GET /me
-  For:      both (worked with a bot)
+  Does:     Get your own profile
+  For:      both
   Response: Me
+  Status:   200
+  Tested:   worked
 
 PATCH /me
-  For:      both (worked with a bot)
-  Request:  name, bio, avatar, status, presence (online | idle | dnd | offline), banner, mood, status_until, presence_until, theme, deco, effect, frame, activity: Activity, tag
+  Does:     Edit your own profile
+  For:      both
+  Request:  name, bio, avatar: text, status, presence (online | idle | dnd | offline), banner, mood, status_until, presence_until, theme, deco, effect, frame, activity: Activity, tag
   Response: Me
+  Note:     `avatar` is the name of a built-in picture, such as `star`, or a name from POST /media
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /media
 ----------------------------------------------------------------------
 
 POST /media
-  For:      both (worked with a bot)
+  Does:     Upload a picture
+  For:      both
   Request:  the bytes of a PNG, JPEG, WebP or GIF
-  Response: the name of the picture, as text
+  Response: text (the name of the picture)
+  Note:     Use the name as an avatar or as the picture of an emoji. The Content-Type header says which kind of picture it is
+  Status:   201
+  Tested:   worked
 
 GET /media/{}
-  For:      both (worked with a bot)
+  Does:     Download a picture
+  For:      both
   Response: the bytes of the picture
+  Note:     Leave out the `u-` that names from POST /media start with
+  Status:   200
+  Tested:   worked
+  Note:     This works without a token
 
 ----------------------------------------------------------------------
 /notify
 ----------------------------------------------------------------------
 
 PUT /notify/{}
-  For:      both (worked with a bot)
+  Does:     Set the notifications of a channel or server
+  For:      both
   Request:  level (all | mentions | none), until
-  Response: not known
+  Response: empty
+  Example:  {"level": "all"}
+  Status:   204
+  Tested:   worked
 
 DELETE /notify/{}
-  For:      both (worked with a bot)
+  Does:     Reset the notifications of a channel or server
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /oauth
@@ -839,31 +1090,57 @@ DELETE /oauth/connected/{}
   Response: not known
 
 GET /oauth/keys
-  For:      both (worked with a bot)
-  Response: not known
+  Does:     Get the public OAuth keys
+  For:      both
+  Response: keys: [{alg: text, crv: text, kid: text, kty: text, use: text, x: text, y: text}] (a JSON Web Key Set, to check id_token)
+  Status:   200
+  Tested:   worked
+  Note:     This works without a token
 
 GET /oauth/me
+  Does:     Get who signed in
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Response: id, sub, name, preferred_username, picture and, with the email scope, email (inferred)
+  Response: id, sub: text, name: text, preferred_username: text, picture: text, email: text (only with the email scope), email_verified: flag (only with the email scope)
+  Note:     Needs the scope `identify`, and `email` for the email address
+  Status:   200
+  Tested:   worked
 
 POST /oauth/revoke
+  Does:     Revoke a token
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Request:  form fields: token, client_id (and optionally the client secret)
+  Request:  form fields: token: text, client_id, client_secret: text (optional)
   Response: empty
+  Status:   200
+  Tested:   worked
 
 GET /oauth/servers
+  Does:     List the servers of who signed in
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Response: [{id, name, icon, owner (true or false), permissions (number as text)}]
+  Response: [{id, name: text, icon: text, owner: flag, permissions: text (a number)}]
+  Note:     Needs the scope `servers`
+  Status:   200
+  Tested:   worked
 
 PUT /oauth/servers/{}
+  Does:     Add someone to a server
   For:      bots (needs a bot and an access_token of the user)
-  Request:  access_token
+  Request:  access_token: text
   Response: empty
+  Note:     The person has to sign in with the scope `servers.join` first. The bot has to be in the server
+  Example:  {"access_token": "x"}
+  Status:   204
+  Tested:   worked, for someone who was already in the server
 
 POST /oauth/token
+  Does:     Get or refresh tokens
   For:      oauth apps (OAuth credentials, not a bot token or normal sign-in)
-  Request:  form fields: grant_type, code, redirect_uri, client_id, code_verifier (and optionally the client secret)
-  Response: access_token, refresh_token, token_type, expires_in, scope; id_token with the openid scope (inferred)
+  Request:  form fields: grant_type (authorization_code | refresh_token), code: text, redirect_uri: text, client_id, code_verifier: text, refresh_token: text, client_secret: text (optional)
+  Response: access_token: text, refresh_token: text, token_type: text (Bearer), expires_in: integer (3600), scope: text, id_token: text (only with the openid scope, and not when refreshing)
+  Note:     For new tokens, send `grant_type=refresh_token` with `refresh_token` instead of `code`, `redirect_uri` and `code_verifier`
+  Note:     A code works for a minute, an access token for an hour and a refresh token once, within 30 days
+  Status:   200
+  Tested:   worked
+  Note:     Using a code twice makes the tokens from it stop working
 
 ----------------------------------------------------------------------
 /people
@@ -913,61 +1190,90 @@ POST /posts
   Response: HomePost
 
 GET /posts/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Get a post and its replies
+  For:      both
   Response: post: HomePost, replies: [HomePost]
+  Status:   200
+  Tested:   worked
 
 PATCH /posts/{}
-  For:      both (bots not refused, but not completed in the test)
-  Request:  content
+  Does:     Edit a post
+  For:      both
+  Request:  content: text
   Response: HomePost
+  Example:  {"content": "test"}
+  Tested:   not completed. Bots cannot make posts, so they have none to change
 
 DELETE /posts/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Delete a post
+  For:      both
   Request:  none
   Response: not known
+  Tested:   not completed. Bots cannot make posts, so they have none to delete
 
 PUT /posts/{}/allow
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Allow a post
+  For:      both
   Request:  none
   Response: not known
+  Tested:   refused with a 404
 
 PUT /posts/{}/less
-  For:      both (bots not refused, but not completed in the test)
+  Does:     See fewer posts like this
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /posts/{}/like
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Like a post
+  For:      both
   Request:  none
   Response: empty
+  Tested:   refused with a 404, for a post that the bot can read
 
 DELETE /posts/{}/like
-  For:      both (worked with a bot)
+  Does:     Remove a like
+  For:      both
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   accepted, but bots cannot like posts
 
 GET /posts/{}/likes
-  For:      both (bots not refused, but not completed in the test)
+  Does:     List who liked a post
+  For:      both
   Response: [User]
+  Status:   200
+  Tested:   worked
 
 POST /posts/{}/report
-  For:      both (bots not refused, but not completed in the test)
-  Request:  reason, more, to
+  Does:     Report a post
+  For:      both
+  Request:  reason: text, more, to
   Response: empty
+  Example:  {"reason": "test"}
+  Tested:   not completed, as this goes to the team of Matador
 
 DELETE /posts/{}/repost
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Undo a repost
+  For:      both
   Request:  none
   Response: empty
+  Tested:   refused with a 404, as bots have no reposts
 
 ----------------------------------------------------------------------
 /search
 ----------------------------------------------------------------------
 
 GET /search
-  For:      both (worked with a bot)
+  Does:     Search messages
+  For:      both
   Query:    q, channel, server, before
-  Response: [{message: Message, channel, channel_id}] (inferred)
+  Response: [{message: Message, channel: text (its name), channel_id}]
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /servers
@@ -979,278 +1285,468 @@ POST /servers
   Response: Server
 
 PATCH /servers/{}
-  For:      both (worked with a bot)
-  Request:  name, icon, welcome_id, about, banner, splash, reposts
-  Response: not known
+  Does:     Edit a server
+  For:      both
+  Request:  name: text, icon, welcome_id, about: text, banner, splash, reposts
+  Response: empty
+  Note:     An empty object was accepted, so no field is required
+  Status:   204
+  Tested:   worked
 
 DELETE /servers/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Delete a server
+  For:      both
   Request:  none
   Response: not known
+  Tested:   refused: "Only the owner can delete a server". A bot could not be made the owner
 
 GET /servers/{}/apps
-  For:      both (worked with a bot)
+  Does:     List the apps in a server
+  For:      both
   Response: [AppCard]
+  Status:   200
+  Tested:   worked
 
 GET /servers/{}/ask
-  For:      both (worked with a bot)
-  Response: badge, why, at, or null (inferred)
+  Does:     Get the badge request of a server
+  For:      both
+  Response: {badge, why, at} or null (the fields are inferred)
+  Status:   200
+  Tested:   worked
 
 POST /servers/{}/ask
-  For:      both (bots not refused, but not completed in the test)
-  Request:  badge (verified | partnered | official), why
+  Does:     Request a badge for a server
+  For:      both
+  Request:  badge (verified | partnered | official), why: text
   Response: empty
+  Example:  {"badge": "verified", "why": "test"}
+  Tested:   not completed, as this goes to the team of Matador
 
 DELETE /servers/{}/ask
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Withdraw the badge request
+  For:      both
   Request:  none
   Response: not known
+  Tested:   not completed, as there was no request to withdraw
 
 GET /servers/{}/audit
-  For:      both (worked with a bot)
+  Does:     Read the audit log
+  For:      both
   Response: [AuditEntry]
+  Status:   200
+  Tested:   worked
 
 GET /servers/{}/bans
-  For:      both (worked with a bot)
+  Does:     List bans
+  For:      both
   Response: [Ban]
+  Status:   200
+  Tested:   worked
 
 PUT /servers/{}/bans/{}
-  For:      both (bots not refused, but not completed in the test)
-  Request:  reason, hours
+  Does:     Ban someone
+  For:      both
+  Request:  reason: text, hours: integer (removes their messages)
   Response: empty
+  Note:     An empty object got past the check of the body, so no field seems required
+  Status:   204
+  Tested:   worked
+  Note:     `hours` also removes the messages of that person, probably those of the last so many hours. It was tested with 1. The ban itself does not end
 
 DELETE /servers/{}/bans/{}
-  For:      both (worked with a bot)
+  Does:     Lift a ban
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /servers/{}/channels
-  For:      both (worked with a bot)
-  Request:  name, kind (text | voice | category | announcement | forum | stage), parent_id, only
+  Does:     Create a channel
+  For:      both
+  Request:  name: text, kind (text | voice | category | announcement | forum | stage), parent_id, only
   Response: Channel
+  Example:  {"name": "bot-access-test", "kind": "text"}
+  Status:   201
+  Tested:   worked
+  Note:     `name` is required
 
 PUT /servers/{}/channels
-  For:      both (bots not refused, but not completed in the test)
-  Request:  [{id, parent_id}] in the new order
-  Response: not known
+  Does:     Reorder the channels
+  For:      both
+  Request:  [{id, parent_id}] (in the new order)
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /servers/{}/emoji
-  For:      both (worked with a bot)
-  Request:  name, picture (from POST /media)
+  Does:     Add an emoji
+  For:      both
+  Request:  name: text, picture: text (from POST /media)
   Response: empty
+  Note:     The answer does not have the id. The new emoji is in the event SERVER_UPDATE
+  Example:  {"name": "accesstest", "picture": "u-..."}
+  Status:   201
+  Tested:   worked
+  Note:     `name` is required
 
 DELETE /servers/{}/emoji/{}
-  For:      both (worked with a bot)
+  Does:     Delete an emoji
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /servers/{}/events
-  For:      both (worked with a bot)
-  Request:  name, about, place, channel_id, starts, ends (starts and ends in seconds since 1970)
+  Does:     Plan an event
+  For:      both
+  Request:  name: text, about: text, place: text, channel_id, starts: integer, ends: integer (starts and ends in seconds since 1970)
   Response: empty
+  Note:     The answer does not have the id. The new event is in the event SERVER_UPDATE
+  Example:  {"name": "bot-access-test", "starts": 4102444800, "ends": 4102448400, "place": "Test"}
+  Status:   201
+  Tested:   worked
+  Note:     `name` is required
 
 PUT /servers/{}/events/{}
-  For:      both (worked with a bot)
-  Request:  name, about, place, channel_id, starts, ends (starts and ends in seconds since 1970)
+  Does:     Edit an event
+  For:      both
+  Request:  name: text, about: text, place: text, channel_id, starts: integer, ends: integer (starts and ends in seconds since 1970)
   Response: empty
+  Note:     Send all fields, also those that stay the same
+  Example:  {"name": "bot-access-test", "starts": 4102444800, "ends": 4102448400, "place": "Test"}
+  Status:   201
+  Tested:   worked
 
 DELETE /servers/{}/events/{}
-  For:      both (worked with a bot)
+  Does:     Delete an event
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/events/{}/going
-  For:      both (worked with a bot)
+  Does:     Say that you are going to an event
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 DELETE /servers/{}/events/{}/going
-  For:      both (worked with a bot)
+  Does:     Say that you are not going to an event
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /servers/{}/filters
-  For:      both (worked with a bot)
+  Does:     Get the message filters
+  For:      both
   Response: Filters
+  Status:   200
+  Tested:   worked
 
 PUT /servers/{}/filters
-  For:      both (worked with a bot)
-  Request:  words, invites, links, mentions, quiet, exempt
-  Response: not known
+  Does:     Replace the message filters
+  For:      both
+  Request:  words: [text], invites: flag, links: flag, mentions: integer, quiet: integer, exempt
+  Response: empty
+  Note:     This replaces all filters. Sending back what GET returned works
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/follow
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Follow a server
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 DELETE /servers/{}/follow
-  For:      both (worked with a bot)
+  Does:     Unfollow a server
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /servers/{}/hooks
-  For:      both (worked with a bot)
+  Does:     List webhooks
+  For:      both
   Response: [Hook]
+  Status:   200
+  Tested:   worked
 
 POST /servers/{}/hooks
-  For:      both (worked with a bot)
-  Request:  name, channel_id, ... (other fields not known)
-  Response: hook: Hook, path
+  Does:     Create a webhook
+  For:      both
+  Request:  name: text, channel_id, ... (other fields not known)
+  Response: hook: Hook, path: text
+  Note:     `path` is the address to post to. Matador only shows it once. Anyone who has it can post
+  Example:  {"name": "bot-access-test", "channel_id": "1"}
+  Status:   201
+  Tested:   worked
+  Note:     `channel_id` is required
 
 GET /servers/{}/invites
-  For:      both (worked with a bot)
+  Does:     List invites
+  For:      both
   Response: [InviteInfo]
+  Status:   200
+  Tested:   worked
 
 POST /servers/{}/invites
-  For:      both (worked with a bot)
-  Request:  no fields are needed; optional ones not known
+  Does:     Create an invite
+  For:      both
+  Request:  ... (no fields are needed; optional ones not known)
   Response: Invite
+  Note:     `code` is the last part of the invite link
+  Example:  {}
+  Status:   201
+  Tested:   worked
+  Note:     Invites work for 7 days. Sending `hours`, `uses` or `expires` changed nothing
 
 GET /servers/{}/listing
-  For:      both (worked with a bot)
+  Does:     Get how a server appears in discovery
+  For:      both
   Response: Listing
+  Status:   200
+  Tested:   worked
 
 PUT /servers/{}/listing
-  For:      both (bots not refused, but not completed in the test)
-  Request:  shown, picture, blurb, category, traits, link, counts
+  Does:     Set how a server appears in discovery
+  For:      both
+  Request:  shown: flag, picture: text, blurb: text, category: text, traits, link: text, counts: flag
   Response: not known
+  Tested:   refused: "Only servers with a badge can do that"
 
 DELETE /servers/{}/members/me
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Leave a server
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PATCH /servers/{}/members/{}
-  For:      both (worked with a bot)
-  Request:  nick, quiet
+  Does:     Edit a member
+  For:      both
+  Request:  nick: text (empty removes it), quiet: integer (minutes of time out, 0 ends it)
   Response: empty
+  Note:     An empty object was accepted, so no field is required
+  Status:   204
+  Tested:   worked
+  Note:     A time out lasts up to 28 days. Bots cannot time out themselves
 
 DELETE /servers/{}/members/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Kick a member
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/members/{}/roles/{}
-  For:      both (worked with a bot)
+  Does:     Give a role
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 DELETE /servers/{}/members/{}/roles/{}
-  For:      both (worked with a bot)
+  Does:     Take a role away
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/owner
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Transfer a server
+  For:      both
   Request:  user_id
   Response: not known
+  Note:     You cannot undo this yourself
+  Example:  {"user_id": "1"}
+  Tested:   refused: "Only the owner can do that". A bot could not be made the owner
 
 PUT /servers/{}/pass
-  For:      both (worked with a bot)
+  Does:     Hide a suggested server
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 GET /servers/{}/program
-  For:      both (worked with a bot)
-  Response: ask, needs
+  Does:     Get the badge program of a server
+  For:      both
+  Response: ask, needs: [{key: text, ok: flag, have: integer, want: integer}]
+  Status:   200
+  Tested:   worked
 
 POST /servers/{}/read
-  For:      both (worked with a bot)
+  Does:     Mark a server as read
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /servers/{}/report
-  For:      both (bots not refused, but not completed in the test)
-  Request:  reason, more, to
+  Does:     Report a server
+  For:      both
+  Request:  reason: text, more, to
   Response: empty
+  Example:  {"reason": "test"}
+  Tested:   not completed, as this goes to the team of Matador
 
 GET /servers/{}/reports
-  For:      both (worked with a bot)
+  Does:     List reports from members
+  For:      both
   Response: [Report]
+  Status:   200
+  Tested:   worked
 
 DELETE /servers/{}/reports/{}
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Close a report
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 POST /servers/{}/roles
-  For:      both (worked with a bot)
-  Request:  name, color, icon, hoist, permissions (number as text), mentionable
-  Response: the id of the role
+  Does:     Create a role
+  For:      both
+  Request:  name: text, color: text (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
+  Response: role id
+  Example:  {"name": "bot-access-test", "permissions": "0"}
+  Status:   201
+  Tested:   worked
+  Note:     An empty object was accepted, so no field is required
 
 PUT /servers/{}/roles
-  For:      both (bots not refused, but not completed in the test)
-  Request:  [role id] in the new order
-  Response: not known
+  Does:     Reorder the roles
+  For:      both
+  Request:  [role id] (in the new order)
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PATCH /servers/{}/roles/{}
-  For:      both (worked with a bot)
-  Request:  name, color, icon, hoist, permissions (number as text), mentionable
-  Response: not known
+  Does:     Edit a role
+  For:      both
+  Request:  name: text, color: text (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
+  Response: empty
+  Example:  {"name": "bot-access-test"}
+  Status:   204
+  Tested:   worked
 
 DELETE /servers/{}/roles/{}
-  For:      both (worked with a bot)
+  Does:     Delete a role
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/tag
-  For:      both (bots not refused, but not completed in the test)
-  Request:  text, kind, color, second, back, effect
+  Does:     Set the server tag
+  For:      both
+  Request:  text: text, kind: text, color: text, second, back, effect
   Response: not known
+  Example:  {"text": "TEST", "kind": "test", "color": "#fc2673"}
+  Tested:   refused: "Only servers with a badge can do that"
 
 DELETE /servers/{}/tag
-  For:      both (bots not refused, but not completed in the test)
+  Does:     Remove the server tag
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /servers/{}/vanity
-  For:      both (bots not refused, but not completed in the test)
-  Request:  word
+  Does:     Set the word in the invite link
+  For:      both
+  Request:  word: text
   Response: not known
+  Example:  {"word": "bot-access-test"}
+  Tested:   refused: "Only servers with a badge can do that"
 
 ----------------------------------------------------------------------
 /threads
 ----------------------------------------------------------------------
 
 PATCH /threads/{}
-  For:      both (worked with a bot)
-  Request:  name, closed
+  Does:     Edit or close a thread
+  For:      both
+  Request:  name: text, closed: flag
   Response: empty
+  Example:  {"name": "bot-access-renamed"}
+  Status:   204
+  Tested:   worked
 
 DELETE /threads/{}
-  For:      both (worked with a bot)
+  Does:     Delete a thread
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /threads/{}/me
-  For:      both (worked with a bot)
+  Does:     Join a thread
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 DELETE /threads/{}/me
-  For:      both (worked with a bot)
+  Does:     Leave a thread
+  For:      both
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /voice
 ----------------------------------------------------------------------
 
 PATCH /voice
-  For:      both (bots not refused, but not completed in the test)
-  Request:  mute, deaf, camera, screen, hand
+  Does:     Change your state in a call
+  For:      both
+  Request:  mute: flag, deaf: flag, camera: flag, screen: flag, hand: flag
   Response: VoiceState
+  Status:   200
+  Tested:   worked
 
 DELETE /voice
-  For:      both (worked with a bot)
+  Does:     Leave the call
+  For:      both
   Query:    seat
   Request:  none
-  Response: not known
+  Response: empty
+  Status:   204
+  Tested:   worked
 
 PUT /voice/{}
-  For:      both (bots not refused, but not completed in the test)
-  Request:  offer (WebRTC offer as SDP text), mute, deaf
-  Response: answer (SDP text), state: VoiceState
+  Does:     Join a call
+  For:      both
+  Request:  offer: text (WebRTC offer as SDP), mute: flag, deaf: flag
+  Response: answer: text (SDP), state: VoiceState
+  Note:     Sound goes over WebRTC. The answer tells your seat in `state`
+  Status:   200
+  Tested:   worked
 
 ----------------------------------------------------------------------
 /wear
@@ -1265,19 +1761,31 @@ GET /wear
 ----------------------------------------------------------------------
 
 POST /webhooks/{}/{}
+  Does:     Post through a webhook
   For:      anyone with the address (hook id and key)
-  Request:  text or content, cards, name
+  Request:  content: text, text, cards: [Card], name: text
   Response: Message
+  Note:     A webhook can post 30 times a minute
+  Note:     The text of the message goes in `content` or in `text`
+  Status:   201
+  Tested:   worked
 
 PATCH /webhooks/{}/{}/messages/{}
+  Does:     Edit a message of a webhook
   For:      anyone with the address (hook id and key)
-  Request:  content, cards (leaving out cards removes them), ... (other fields not known)
+  Request:  content: text, cards: [Card], ... (other fields not known)
   Response: Message
+  Note:     Unlike with a normal message, leaving out `cards` removes them
+  Status:   200
+  Tested:   worked
 
 DELETE /webhooks/{}/{}/messages/{}
+  Does:     Delete a message of a webhook
   For:      anyone with the address (hook id and key)
   Request:  none
   Response: empty
+  Status:   204
+  Tested:   worked
 
 
 ======================================================================
@@ -1287,115 +1795,117 @@ A ? marks a field that the web client accepts as missing. Types without any ? ha
 no information about this, unless they say "all required".
 
 Activity
-  kind (playing | listening | watching | streaming | competing | using), name, detail, since, until, auto
+  kind (playing | listening | watching | streaming | competing | using), name: text, detail?: text, since?: integer, until?, auto?
 AdminPerson
   user: User, email, servers, suspended?, seen?, gifts?
 AdminServer
   id, name, icon, owner: User, members, badge?, vanity?, tag?: Tag, listing: Listing, hidden, featured?, ask?
 App
-  id, about, bot: User, public, listed, personal, hears: Hears, redirects, endpoint, events, servers, people (all required)
+  id, about: text, bot: User, public: flag, listed: flag, personal: flag, hears: Hears, redirects: [text], endpoint: text, events: [any], servers: integer, people: integer (all required)
 AppCard
-  id, about, bot: User, public, personal, servers, commands: [Command] (all required)
+  id, about: text, bot: User, public: flag, personal: flag, servers: integer, commands: [Command] (all required)
 AuditEntry
-  id, actor?: User, action, target, detail
+  id, actor?: User, action: text, target: text, detail: text
   action: such as server.edit, channel.create, member.ban
 Ban
-  user: User, reason, at (all required)
+  user: User, reason: text, at: integer (all required)
 Button
-  id, label, url, main
+  id, label: text, url: text or null, main: flag
 Card
-  title, text, url, color, fields: [{name, value}], footer, picture, preview, git
+  title: text, text: text, url?: text or null, color?: text or null (such as #fc2673), fields: [{name: text, value: text}], footer: text, picture?: text, preview: flag, git?
 Challenge
   challenge, rp, user?, have?
 Channel
-  id, server_id, name, kind, position, parent_id?, overwrites: [Overwrite], topic, slowmode, seats?, last_message?, last_read?, pings?, joined?
+  id, server_id, name: text, kind, position: integer, parent_id?: text or null, overwrites: [Overwrite], topic: text, slowmode: integer (seconds), seats?: integer, last_message?: text or null, last_read?: text or null, pings?: integer, joined?: flag (whether you are in the thread)
   kind: text | voice | category | announcement | forum | stage | thread
 Command
-  id?, app_id?, server_id?, kind?, name, about?, options?: [CommandOption], needs?
+  id?, app_id?, server_id?: text or null, kind? (chat | message | person), name: text, about?: text, options?: [CommandOption], needs?: text (permissions, a number)
 CommandOption
-  name, about, kind (text | number | flag | person | channel | role), required, choices, suggest
+  name: text, about: text, kind (text | number | flag | person | channel | role), required: flag, choices?: [text], suggest: flag
 Connected
   id, bot: User, scopes, at, personal (all required)
 Delivery
   id, event, status, tries, done, next?
 Dm
-  id, group, name, owner_id?, users: [User], last_message?, last_read?, pings?, seen?, latest?
+  id, group: flag, name: text, owner_id?: text or null, users: [User], last_message?: text or null, last_read?: text or null, pings?: integer, seen?: [{user_id, message_id}], latest?: Message
 Emoji
-  id, name, picture
+  id, name: text, picture: text
 Event
-  id, creator_id, name, about, place, channel_id, starts, ends, going
+  id, creator_id, name: text, about: text, place: text, channel_id: text or null, starts: integer, ends: integer, going: [user id]
 File
-  id, name, kind, size, width, height
+  id, name: text, kind: text (such as image/png), size: integer (bytes), width: integer or null, height: integer or null
 Filters
-  words?, invites?, links?, mentions?, quiet?, exempt?
+  words?: [text], invites?: flag, links?: flag, mentions?: integer, quiet?: integer, exempt?: [any]
 Flag
   id, kind, reason, more, content, files, reporter: User, person?: User, server?, there?, count?, outcome?
 Followed
   posts?, followers?, following?, you?, back?
 Form
-  id, title, fields: [{id, label, long, ...}]
+  id, title: text, fields: [{id, label: text, long: flag, ...}]
 Happened
   key, kind, at, fresh, users: [User], count, post?, message?, server?, channel?
   The meaning of post, message, server and channel depends on kind
 Hears
-  members, presence, messages
+  members: flag, presence: flag, messages: flag
 HomePost
-  id, author: User, server?: Place, content, named?, files?: [File], cards?: [Card], audience, answers, reply_to?, to?, root, likes, replies, reposts, liked, reposted, open, following, edited, gone?, waiting?, quote?: Quote, passed?, live?: Live, crew?
+  id, author: User, server?: Place, content: text, named?, files?: [File], cards?: [Card], audience: text, answers: text, reply_to?: post id, to?: User, root: post id, likes: integer, replies: integer, reposts: integer, liked: flag, reposted: flag, open: flag, following: flag, edited: flag, gone?, waiting?, quote?: Quote, passed?, live?: Live, crew?: [User]
 Hook
-  id, channel_id, name, avatar, creator (all required)
+  id, channel_id, name: text, avatar: text, creator: text (the name of who made it) (all required)
 Invite
-  code, server_id, server_name, server_icon, members, online?, badge?, splash?, about?
+  code: text, server_id, server_name: text, server_icon: text, members: integer, online?: integer, badge?: text or null, splash?: text, about?: text
 InviteInfo
-  code, creator: User, expires, uses (all required)
+  code: text, creator: User, expires: integer, uses: integer (all required)
 Listing
-  shown?, picture?, blurb?, category?, traits?, link?, counts?
+  shown?: flag, picture?: text, blurb?: text, category?: text, traits?: [text], link?: text, counts?: flag
 Live
   kind, id, server, name, users, count, start, over, joined, picture
 Me
-  email, verified?, confirm?, receipts?, social?: Social, presence, presence_until?
+  email: text, verified?: flag, confirm?, receipts?: flag, social?: Social, presence (online | idle | dnd | offline), presence_until?
   Also has every field of User
 Member
-  user: User, roles, presence, joined, nick, quiet
+  user: User, roles: [role id], presence (online | idle | dnd | offline), joined: integer (when they joined), nick?: text, quiet?: integer (when their time out ends)
 Menu
-  id, hint, choices: [{value, label}]
+  id, hint: text, choices: [{value: text, label: text}]
 Message
-  id, channel_id, author: User, content, edited, reply_to?: Reply, reactions: [Reaction], nonce?, pinned?, pings?, files?: [File], thread?: ThreadLink
-  May also have: poll: Poll, cards: [Card], buttons: [Button], menus: [Menu], working, via {user_id, command}, mask {name, avatar}, note, forward, named
+  id, channel_id, author: User, content: text, edited: flag, reply_to?: Reply or null, reactions: [Reaction], nonce?: text or null, pinned?: flag, pings?: [user id], files?: [File], thread?: ThreadLink
+  May also have: poll: Poll, cards: [Card], buttons: [Button], menus: [Menu], working: flag, via {user_id, command: text}, mask {name: text, avatar: text}, note: text, forward {content: text, cards: [Card], server_id, channel_id, message_id}, named
 Outcome
   interaction, form: Form, choices
 Overwrite
-  target, member, allow, deny
+  target: user or role id, member: flag (true for a member, false for a role), allow: text (a number), deny: text (a number)
 Passkey
   4 fields; their names are not known
 Place
-  id, name, icon, badge
+  id, name: text, icon: text, badge: text or null
 Poll
-  question, choices: [{text, votes}], many, ends
+  question: text, choices: [{text: text, votes: [any]}], many: flag, ends: integer
 Quote
   author, post_id, server, channel, at, content, named, files, cards, reactions, when, gone
 Reaction
-  emoji, users
+  emoji: text, users: [user id]
 Reply
-  id, author_id, content
+  id, author_id, content: text
 Report
-  id, channel_id, message_id, author: User, reporter: User, content, reason, there (all required)
+  id, channel_id, message_id, author: User, reporter: User, content: text, reason: text, there: flag (all required)
 Role
-  id, name, color, position, permissions, hoist, mentionable, icon
+  id, name: text, color: text or null, position: integer, permissions: text (a number), hoist: flag, mentionable: flag, icon?
 Safety
   email, verified, codes, spare, passkeys: [Passkey], mail?, keys, renames?
 Server
-  id, name, icon, owner_id, roles: [Role], channels: [Channel], members: [Member], emoji: [Emoji], events: [Event], welcome_id?, about?, badge?, banner?, splash?, vanity?, tag?: Tag, reposts?
+  id, name: text, icon: text, owner_id, roles: [Role], channels: [Channel], members: [Member], emoji: [Emoji], events: [Event], welcome_id?: text or null, about?: text, badge?: text or null, banner?: text, splash?: text, vanity?: text or null, tag?: Tag or null, reposts?: flag
 Session
   id, agent, last_seen, current (all required)
 Social
-  mentions, repost_servers, repost_dms, muted, interests, started
+  mentions: text, repost_servers: text, repost_dms: text, muted: [any], interests: [any], started: flag
 Spotted
-  id, name, icon, badge, picture, blurb, about, category, traits, link, members, online?, tag?: Tag, featured, joined, following?
+  id, name: text, icon: text, badge: text or null, picture: text, blurb: text, about: text, category: text, traits: [text], link: text, members: integer, online?: integer or null, tag?: Tag, featured: flag, joined: flag, following?: flag, friends?: [any]
+Suggested
+  user: User, mutual: integer, followers: integer (all required)
 Tag
-  server_id, text, kind, color, second, back, effect
+  server_id, text: text, kind: text, color: text, second?: text, back?: text, effect?: text
 ThreadLink
-  id, name, count
+  id, name: text, count: integer
 User
-  id, username, name, avatar, bio, status?, bot?, staff?, banner?, mood?, status_until?, tag?: Tag, theme?, deco?, effect?, frame?, early?, hunter?, activity?: Activity
+  id, username: text, name: text, avatar: text, bio: text, status?: text, bot?: flag, staff?: flag, banner?: text, mood?: text, status_until?, tag?: Tag, theme?: text, deco?: text, effect?: text, frame?: text, early?: flag, hunter?: flag, activity?: Activity
 VoiceState
-  user_id, channel_id, seat, mute?, deaf?, camera?, screen?, silenced?, deafened?, listener?, hand?, since
+  user_id, channel_id, seat: integer, mute?: flag, deaf?: flag, camera?: flag, screen?: flag, silenced?: flag (by a moderator), deafened?: flag (by a moderator), listener?: flag, hand?: flag, since: integer
