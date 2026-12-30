@@ -44,7 +44,9 @@ jobs:
           git for-each-ref --format='%(contents)' "refs/tags/$TAG" | sed '/^-----BEGIN .*SIGNATURE-----$/,$d' > notes.md
       - run: pip install build pdoc ".[voice]"
       - run: python -m build
-      - run: pdoc ./matador matador.api matador.core matador.voice -o site
+      - run: pdoc ./matador matador.api matador.core matador.oauth matador.voice -o site -t docs --logo /icon.svg --logo-link / --favicon /icon-tight.svg
+      - run: python scripts/api_docs.py -o site/api
+      - run: cp assets/icon.svg assets/icon-tight.svg site/
       - uses: actions/upload-artifact@v7
         with:
           name: dist
