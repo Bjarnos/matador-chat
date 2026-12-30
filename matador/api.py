@@ -277,7 +277,11 @@ class Threads(Group):
         return await self._request("GET", "/channels/{}/threads", channel)
 
     async def create(self, channel, body=None, **fields):
-        """Start a thread. `name` is its title and `first` its first message, such as `{"content": "Hi"}`."""
+        """Start a thread, or a post if the channel is a forum.
+
+        - `name`: the title
+        - `first`: the first message, such as `{"content": "Hi"}`
+        """
         return await self._request("POST", "/channels/{}/threads", channel, body=_body(body, fields))
 
     async def create_from_message(self, channel, message, body=None, **fields):
@@ -288,7 +292,7 @@ class Threads(Group):
         )
 
     async def edit(self, thread, body=None, **fields):
-        """Change a thread, for example its `name`."""
+        """Change the `name` of a thread or forum post, or close it with `closed=True`."""
         return await self._request("PATCH", "/threads/{}", thread, body=_body(body, fields))
 
     async def delete(self, thread):

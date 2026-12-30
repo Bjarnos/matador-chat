@@ -11,6 +11,14 @@ def _member_id(member):
     return member["user"]["id"]
 
 
+# Matador sends channel changes to everyone, with these fields empty instead of right for this account.
+PERSONAL_FIELDS = ("joined", "last_read", "pings")
+
+
+def _keep_personal(new, old):
+    return {**new, **{field: old[field] for field in PERSONAL_FIELDS if field in old}}
+
+
 class Cache:
     """What the bot can see, kept up to date by live events. It is empty until `READY`.
 
@@ -29,6 +37,10 @@ class Cache:
         """The servers by id, each with its `channels`, `roles`, `members`, `emoji` and `events`."""
         self.dms = {}
         """The direct messages and group chats by id."""
+        self.relations = {}
+        """Friends and friend requests by the id of the person, each with the `user`, `tie` and `presence`."""
+        self.notify = {}
+        """The notification settings by the id of the server or channel, each with a `level` and `until`."""
 
     def server(self, id):
         return self.servers.get(id)
@@ -61,6 +73,8 @@ class Cache:
         self.me = data.get("me")
         self.servers = {server["id"]: server for server in data.get("servers", ())}
         self.dms = {dm["id"]: dm for dm in data.get("dms", ())}
+        self.relations = {_member_id(relation): relation for relation in data.get("relations", ())}
+        self.notify = {setting["place_id"]: setting for setting in data.get("notify", ())}
 
     def _on_me_update(self, data):
         self.me = data
@@ -70,6 +84,47 @@ class Cache:
             member = self.member(server, data["id"])
             if member:
                 member["user"] = data
+        if data["id"] in self.relations:
+            self.relations[data["id"]]["user"] = data
+        for dm in self.dms.values():
+            users = dm.get("users", [])
+            users[:] = [data if user["id"] == data["id"] else user for user in users]
+
+    def _on_presence_update(self, data):
+        for server in self.servers:
+            member = self.member(server, data["user_id"])
+            if member:
+                member["presence"] = data["presence"]
+        if data["user_id"] in self.relations:
+            self.relations[data["user_id"]]["presence"] = data["presence"]
+
+    def _on_relation_update(self, data):
+        self.relations[_member_id(data)] = data
+
+    def _on_relation_remove(self, data):
+        self.relations.pop(data["user_id"], None)
+
+    def _on_notify_update(self, data):
+        if data["level"] is None:
+            self.notify.pop(data["place_id"], None)
+        else:
+            self.notify[data["place_id"]] = data
+
+    def _on_thread_join(self, data):
+        thread = self.channel(data["id"])
+        if thread:
+            thread["joined"] = data["joined"]
+
+    def _on_read(self, data):
+        channel = self.channel(data["channel_id"])
+        if channel:
+            channel["last_read"] = data["message_id"]
+
+    def _on_receipt(self, data):
+        dm = self.dms.get(data["channel_id"])
+        if dm:
+            receipt = {"user_id": data["user_id"], "message_id": data["message_id"]}
+            _put(dm.setdefault("seen", []), receipt, lambda item: item["user_id"])
 
     def _on_server_create(self, data):
         self.servers[data["id"]] = data
@@ -77,7 +132,9 @@ class Cache:
     def _on_server_update(self, data):
         # Matador leaves the members empty here and sends changes to them separately.
         members = data.get("members") or self._list(data["id"], "members")
-        self.servers[data["id"]] = {**data, "members": members}
+        old = {channel["id"]: channel for channel in self._list(data["id"], "channels")}
+        channels = [_keep_personal(channel, old.get(channel["id"], {})) for channel in data.get("channels", ())]
+        self.servers[data["id"]] = {**data, "members": members, "channels": channels}
 
     def _on_server_delete(self, data):
         self.servers.pop(data["id"], None)
@@ -85,7 +142,8 @@ class Cache:
     def _on_channel_create(self, data):
         server = self.servers.get(data["server_id"])
         if server:
-            _put(server.setdefault("channels", []), data)
+            old = self.channel(data["id"])
+            _put(server.setdefault("channels", []), _keep_personal(data, old) if old else data)
 
     def _on_channel_delete(self, data):
         channels = self._list(data["server_id"], "channels")

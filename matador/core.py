@@ -65,10 +65,24 @@ class Core:
     def on(self, event):
         """Handle a live event. The handler gets the content of the event as a dict.
 
-        `READY` comes first, each time the bot connects. Others are `MESSAGE_CREATE`, `MESSAGE_UPDATE`,
-        `MESSAGE_DELETE`, `MESSAGE_PURGE`, `REACTION_ADD`, `REACTION_REMOVE`, `MEMBER_JOIN`, `MEMBER_LEAVE`,
-        `MEMBER_UPDATE`, `USER_UPDATE`, `CHANNEL_CREATE`, `CHANNEL_DELETE`, `SERVER_CREATE`, `SERVER_UPDATE`,
-        `SERVER_DELETE`, `TYPING_START`, `PRESENCE_UPDATE`, `DM_CREATE`, `VOICE`, `VOICE_END` and `VOICE_MOVE`.
+        `READY` comes first, each time the bot connects. The others are:
+
+        - Messages: `MESSAGE_CREATE`, `MESSAGE_UPDATE`, `MESSAGE_DELETE`, `MESSAGE_PURGE`, `REACTION_ADD`,
+          `REACTION_REMOVE`, `VOTE` and `TYPING_START`
+        - Servers: `SERVER_CREATE`, `SERVER_UPDATE`, `SERVER_DELETE`, `CHANNEL_CREATE`, `CHANNEL_DELETE`,
+          `MEMBER_JOIN`, `MEMBER_LEAVE` and `MEMBER_UPDATE`
+        - People: `USER_UPDATE`, `PRESENCE_UPDATE`, `RELATION_UPDATE` and `RELATION_REMOVE`
+        - Direct messages: `DM_CREATE`, `DM_DELETE` and `RECEIPT`
+        - Calls: `VOICE`, `VOICE_END`, `VOICE_MOVE`, `RING` and `RING_END`
+        - Posts: `POST_NEW`, `POST_CHANGE` and `ACTIVITY`
+        - This account: `ME_UPDATE`, `THREAD_JOIN`, `READ`, `NOTIFY_UPDATE` and `SEEN`
+        - Apps: `INTERACTION` and `PRIVATE`. `matador.Bot` handles interactions for you
+
+        These are all the events the web client knows. Matador may not send every one to bots.
+
+        `CHANNEL_CREATE` also comes when a channel or thread changes. `THREAD_JOIN` comes when this account
+        joins or leaves a thread, with the `id` of the thread and whether it `joined`. `VOTE` has all the
+        `choices` someone has now, so the list is empty when they take their vote back.
 
         `MEMBER_UPDATE` is about someone in one server, such as a new nickname. `USER_UPDATE` is about their
         account, such as a new name. `VOICE` comes when someone joins a call or their state in it changes.
