@@ -17,9 +17,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install pdoc ".[voice]"
-      - run: pdoc ./matador matador.api matador.core matador.oauth matador.voice -o site -t docs --logo /icon.svg --logo-link / --favicon /icon-tight.svg
-      - run: python scripts/api_docs.py -o site/api
+      - run: pip install pdoc "./python[voice]"
+      - run: pdoc ./matador matador.api matador.core matador.oauth matador.voice -o ../site -t ../docs --logo /icon.svg --logo-link / --favicon /icon-tight.svg
+        working-directory: python
+      - run: python generator/openapi.py -o site/api
       - run: cp assets/icon.svg assets/icon-tight.svg site/
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -20,7 +20,7 @@ import dotenv
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT))  # lets this run without installing the library
+sys.path.insert(0, str(ROOT / "python"))  # lets this run without installing the library
 from matador import Bot  # noqa: E402
 from matador.http import retry_delay  # noqa: E402
 
@@ -511,7 +511,7 @@ def parse_arguments():
     parser.add_argument("--server", required=True, help="id of a private test server to act in")
     parser.add_argument("--channel", help="used if the bot cannot make its own (default: the last text channel)")
     parser.add_argument("--routes", default=HERE / "routes.txt")
-    parser.add_argument("-o", "--output", default=HERE / "bot_access.txt")
+    parser.add_argument("-o", "--output", default=ROOT / "spec" / "bot_access.txt")
     return parser.parse_args()
 
 

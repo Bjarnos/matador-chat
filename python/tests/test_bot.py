@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestServer
 from matador import ApiError, Bot, Permissions
 from tests.helpers import routes_used_by
 
-REPORT = Path(__file__).parents[1] / "analysis" / "bot_access.txt"
+REPORT = Path(__file__).parents[2] / "spec" / "bot_access.txt"
 
 
 def routes_open_to_bots():

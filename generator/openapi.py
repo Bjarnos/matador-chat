@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the API docs: turn analysis/api_reference.txt and docs/api.md into an OpenAPI file and a page that shows it.
+"""Make the API docs: turn spec/api_reference.txt and docs/api.md into an OpenAPI file and a page that shows it.
 
 Only endpoints that have a "Does" line in the reference are included.
 """
@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT))  # lets this run without installing the library
+sys.path.insert(0, str(ROOT / "python"))  # lets this run without installing the library
 from matador import Bot, OAuthApp, Permissions  # noqa: E402
 from matador.api import Group  # noqa: E402
 
-REFERENCE = ROOT / "analysis" / "api_reference.txt"
-BOT_ACCESS = ROOT / "analysis" / "bot_access.txt"
+REFERENCE = ROOT / "spec" / "api_reference.txt"
+BOT_ACCESS = ROOT / "spec" / "bot_access.txt"
 INTRODUCTION = ROOT / "docs" / "api.md"
 PAGE = ROOT / "docs" / "api.html"
 PYTHON_DOCS = "https://matador.bjarnos.dev"

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import dotenv
 
-ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT))  # lets this run without installing the library
+ROOT = Path(__file__).parents[2]
+sys.path.insert(0, str(ROOT / "python"))  # lets this run without installing the library
 from matador import SelfBot, SignInError  # noqa: E402
 
 dotenv.load_dotenv(ROOT / ".env")

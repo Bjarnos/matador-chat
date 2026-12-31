@@ -11,7 +11,7 @@ from aiohttp.test_utils import TestServer
 from matador import ApiError, SelfBot, SignInError
 from tests.helpers import routes_used_by
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).parents[2]
 # Links to pages of the website, not API routes.
 PAGES = {"/activity", "/admin", "/discover"}
 # Methods the dump could not determine, read from the binary by hand.

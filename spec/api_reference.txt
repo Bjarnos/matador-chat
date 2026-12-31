@@ -19,7 +19,7 @@ How to read it
   server only got as far as reading it
 - "Status" is the HTTP status when it works, and "Tested" what happened when a bot really tried it
 - An "or null" field can be null. Times are in seconds since 1970
-- docs/api.md and scripts/api_docs.py turn the endpoints with "Does" into the API docs
+- docs/api.md and generator/openapi.py turn the endpoints with "Does" into the API docs
 - "empty": the web client expects no content
 - "not known": nothing here shows what it is. For responses, the web client often ignores them
 - "(inferred)": a guess from names in the code, not confirmed

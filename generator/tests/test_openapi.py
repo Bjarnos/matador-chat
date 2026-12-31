@@ -1,11 +1,11 @@
 import unittest
 
-from scripts.api_docs import (
-    BOT_ACCESS, REFERENCE, build, query_parameters, read_bot_access, read_endpoints, read_shape, referenced, request_body,
+from generator.openapi import (
+    BOT_ACCESS, REFERENCE, ROOT, build, query_parameters, read_bot_access, read_endpoints, read_shape, referenced, request_body,
     security_of,
 )
 
-ROUTES = REFERENCE.with_name("routes.txt")
+ROUTES = ROOT / "analysis" / "routes.txt"
 
 
 def existing_routes():
