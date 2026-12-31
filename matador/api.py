@@ -116,10 +116,10 @@ class Messages(Group):
         )
 
     async def edit(self, channel, message, content=None, **fields):
-        """Change a message. Takes the same fields as `send`, except `files`.
+        """Change a message. Takes the same fields as `send`, except `files` and `poll`.
 
         Fields that you leave out stay as they are. An empty list of `cards` or `buttons` removes them.
-        Matador ignores files here.
+        Matador ignores files and polls here.
         """
         return self.wrap(
             await self._request(

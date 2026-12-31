@@ -1,6 +1,9 @@
 import unittest
 
-from scripts.api_docs import BOT_ACCESS, REFERENCE, build, read_bot_access, read_endpoints, read_shape, referenced
+from scripts.api_docs import (
+    BOT_ACCESS, REFERENCE, build, query_parameters, read_bot_access, read_endpoints, read_shape, referenced, request_body,
+    security_of,
+)
 
 ROUTES = REFERENCE.with_name("routes.txt")
 
@@ -47,6 +50,22 @@ class ApiDocs(unittest.TestCase):
         })
         with self.assertRaises(ValueError):
             read_shape("name: whatever")
+
+    def test_query(self):
+        self.assertEqual(query_parameters({"Query": ["name: text (required), seat: integer (optional), q"]}), [
+            {"name": "name", "in": "query", "schema": {"type": "string"}, "required": True},
+            {"name": "seat", "in": "query", "schema": {"type": "integer"}},
+            {"name": "q", "in": "query", "schema": {"type": "string"},
+             "description": "Whether this is required is not known."},
+        ])
+
+    def test_all_required(self):
+        body = request_body("target: text, allow: text (a number) (all required)", None, "")
+        self.assertEqual(body["content"]["application/json"]["schema"]["required"], ["target", "allow"])
+
+    def test_no_token(self):
+        self.assertEqual(security_of("/door", "both", ["This works without a token"]), [])
+        self.assertEqual(security_of("/me", "both", []), [{"botToken": []}])
 
 
 if __name__ == "__main__":

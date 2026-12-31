@@ -13,6 +13,8 @@ How to read it
   ones are required is mostly not known
 - A field can have a type: text, number, flag (true or false), an id, or a name with a capital.
   An integer is a whole number. Without a type, it is not known. {} is an object, (a | b) lists the values and ... means that there are more fields
+- "(all required)" after a request means that every field is needed. A query field can be "(required)" or "(optional)"
+- The API docs ask for no token if a "Note" says "This works without a token"
 - "Example" is a body that the server accepted from a bot, with made-up ids. Where the test was not completed, the
   server only got as far as reading it
 - "Status" is the HTTP status when it works, and "Tested" what happened when a bot really tried it
@@ -261,8 +263,9 @@ GET /apps/{}/commands
 POST /apps/{}/commands
   Does:     Add a command
   For:      both
-  Request:  name: text, about: text, kind (chat | message | person), options: [CommandOption], needs: text (permissions, a number), server_id (to add it to one server only)
+  Request:  name: text, about: text, kind (chat | message | person), options: [CommandOptionInput], needs: text (permissions, a number), server_id (to add it to one server only)
   Response: Command
+  Note:     A typed command needs an `about` of 1 to 100 characters. Unlike PUT, this ignores `server` in the query
   Example:  {"name": "access-test", "about": "Bot access test"}
   Status:   201
   Tested:   worked
@@ -271,10 +274,10 @@ PUT /apps/{}/commands
   Does:     Replace all commands
   For:      bots
   Query:    server
-  Request:  [{name: text, about: text, kind (chat | message | person), options: [CommandOption], needs: text (permissions, a number)}] (replaces the whole list)
+  Request:  [{name: text, about: text, kind (chat | message | person), options: [CommandOptionInput], needs: text (permissions, a number)}] (replaces the whole list)
   Response: [Command] (all commands of the app, also those of other places)
   Note:     Commands that are not in the new list are removed. With `server`, this is about the commands of that server only
-  Note:     An empty list was accepted
+  Note:     A typed command needs an `about` of 1 to 100 characters. An empty list was accepted
   Status:   200
   Tested:   worked
   Note:     Commands that stay keep their ids
@@ -460,7 +463,7 @@ POST /channels/{}/commands/{}
 POST /channels/{}/files
   Does:     Upload a file
   For:      both
-  Query:    name
+  Query:    name: text (required)
   Request:  the bytes of the file
   Response: File
   Note:     `name` is the file name. Matador finds out the `kind` from the content, and ignores the name and the Content-Type header for this. Text, JSON and PDF files become `application/octet-stream`
@@ -489,7 +492,7 @@ GET /channels/{}/messages
 POST /channels/{}/messages
   Does:     Send a message
   For:      both
-  Request:  content: text, nonce: text, reply_to: message id, files: [file id], poll: {question: text, choices: [text], many: flag, hours: integer}, cards: [Card], buttons: [Button], menus: [Menu]
+  Request:  content: text, nonce: text, reply_to: message id, files: [file id], poll: {question: text, choices: [text], many: flag, hours: integer}, cards: [CardInput], buttons: [Button], menus: [Menu]
   Response: Message
   Note:     A bot can send 10 messages in 8 seconds in each channel
   Note:     A message can have up to 10 cards, 25 buttons and 5 menus
@@ -500,9 +503,10 @@ POST /channels/{}/messages
 PATCH /channels/{}/messages/{}
   Does:     Edit a message
   For:      both
-  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu]
+  Request:  content: text, cards: [CardInput], buttons: [Button], menus: [Menu]
   Response: Message
-  Note:     Fields that you leave out stay as they are. An empty list of `cards` or `buttons` removes them. Files are ignored
+  Note:     Fields that you leave out stay as they are. An empty list of `cards` or `buttons` removes them. Files and polls are ignored
+  Note:     Editing a message with a poll can make the same vote appear twice in `votes`
   Example:  {"content": "Edited", "buttons": [{"id": "access-test", "label": "Test"}]}
   Status:   200
   Tested:   worked
@@ -606,7 +610,7 @@ POST /channels/{}/messages/{}/thread
 PUT /channels/{}/messages/{}/votes
   Does:     Vote in a poll
   For:      both
-  Request:  choices: [number] (positions, where 0 is the first choice)
+  Request:  choices: [integer] (positions, where 0 is the first choice)
   Response: empty
   Note:     In the live event `VOTE`, an empty list means that someone took their vote back
   Example:  {"choices": [0]}
@@ -616,9 +620,9 @@ PUT /channels/{}/messages/{}/votes
 PUT /channels/{}/overwrites/{}
   Does:     Set what a member or role may do in a channel
   For:      both
-  Request:  target: user or role id, member: flag (true for a member, false for a role), allow: text (a number), deny: text (a number)
+  Request:  target: user or role id, member: flag (true for a member, false for a role), allow: text (a number), deny: text (a number) (all required)
   Response: empty
-  Note:     `allow` and `deny` are both needed. Use `"0"` for none
+  Note:     Use `"0"` in `allow` or `deny` for none
   Example:  {"target": "1", "member": true, "allow": "0", "deny": "0"}
   Status:   204
   Tested:   worked
@@ -932,8 +936,9 @@ POST /interactions/{}/form
 POST /interactions/{}/{}
   Does:     Answer an interaction
   For:      bots
-  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu], private: flag, wait: flag, update: flag, form: Form, choices: [text]
-  Response: Message (or null for a form or choices)
+  Request:  content: text, cards: [CardInput], buttons: [Button], menus: [Menu], private: flag, wait: flag, update: flag, form: Form, choices: [text]
+  Response: Message or null (null for a form or choices)
+  Note:     This works without a token
   Note:     Answer within 5 seconds, or send `wait` as `true` and give the real answer with PATCH within 15 minutes
   Note:     `private` only shows the answer to the person. `update` changes the message that the button is on. `form` opens a form. `choices` offers choices while someone types an option. Files are ignored
   Status:   200
@@ -943,8 +948,10 @@ POST /interactions/{}/{}
 PATCH /interactions/{}/{}
   Does:     Edit an answer
   For:      bots
-  Request:  content: text, cards: [Card], buttons: [Button], menus: [Menu], private: flag, wait: flag, update: flag, form: Form, choices: [text] (same as POST)
+  Request:  content: text, cards: [CardInput], buttons: [Button], menus: [Menu]
   Response: Message
+  Note:     This works without a token
+  Note:     `private`, `wait`, `update`, `form` and `choices` only work with POST
   Status:   200
   Tested:   worked
 
@@ -953,6 +960,7 @@ DELETE /interactions/{}/{}
   For:      bots
   Request:  none
   Response: empty
+  Note:     This works without a token
   Status:   204
   Tested:   worked
 
@@ -1017,7 +1025,7 @@ GET /me
 PATCH /me
   Does:     Edit your own profile
   For:      both
-  Request:  name, bio, avatar: text, status, presence (online | idle | dnd | offline), banner, mood, status_until, presence_until, theme, deco, effect, frame, activity: Activity, tag
+  Request:  name: text, bio: text, avatar: text, status: text, presence (online | idle | dnd | offline), banner: text, mood: text (one emoji), status_until: integer, presence_until: integer, theme: text (two colours), deco: text, effect: text, frame: text, activity: Activity, tag: text
   Response: Me
   Note:     `avatar` is the name of a built-in picture, such as `star`, or a name from POST /media
   Status:   200
@@ -1032,7 +1040,7 @@ POST /media
   For:      both
   Request:  the bytes of a PNG, JPEG, WebP or GIF
   Response: text (the name of the picture)
-  Note:     Use the name as an avatar or as the picture of an emoji. The Content-Type header says which kind of picture it is
+  Note:     Use the name as an avatar or as the picture of an emoji. Matador finds out the kind of picture from the content, and ignores the Content-Type header
   Status:   201
   Tested:   worked
 
@@ -1127,7 +1135,7 @@ PUT /oauth/servers/{}
   Request:  access_token: text
   Response: empty
   Note:     The person has to sign in with the scope `servers.join` first. The bot has to be in the server
-  Example:  {"access_token": "x"}
+  Example:  {"access_token": "<access token of the person>"}
   Status:   204
   Tested:   worked, for someone who was already in the server
 
@@ -1287,7 +1295,7 @@ POST /servers
 PATCH /servers/{}
   Does:     Edit a server
   For:      both
-  Request:  name: text, icon, welcome_id, about: text, banner, splash, reposts
+  Request:  name: text, icon: text, welcome_id: text or null, about: text, banner: text, splash: text, reposts: flag
   Response: empty
   Note:     An empty object was accepted, so no field is required
   Status:   204
@@ -1364,7 +1372,7 @@ DELETE /servers/{}/bans/{}
 POST /servers/{}/channels
   Does:     Create a channel
   For:      both
-  Request:  name: text, kind (text | voice | category | announcement | forum | stage), parent_id, only
+  Request:  name: text, kind (text | voice | category | announcement | forum | stage), parent_id: text or null, only
   Response: Channel
   Example:  {"name": "bot-access-test", "kind": "text"}
   Status:   201
@@ -1374,7 +1382,7 @@ POST /servers/{}/channels
 PUT /servers/{}/channels
   Does:     Reorder the channels
   For:      both
-  Request:  [{id, parent_id}] (in the new order)
+  Request:  [{id, parent_id: text or null}] (in the new order)
   Response: empty
   Status:   204
   Tested:   worked
@@ -1401,7 +1409,7 @@ DELETE /servers/{}/emoji/{}
 POST /servers/{}/events
   Does:     Plan an event
   For:      both
-  Request:  name: text, about: text, place: text, channel_id, starts: integer, ends: integer (starts and ends in seconds since 1970)
+  Request:  name: text, about: text, place: text, channel_id: text or null, starts: integer, ends: integer (starts and ends in seconds since 1970)
   Response: empty
   Note:     The answer does not have the id. The new event is in the event SERVER_UPDATE
   Example:  {"name": "bot-access-test", "starts": 4102444800, "ends": 4102448400, "place": "Test"}
@@ -1412,7 +1420,7 @@ POST /servers/{}/events
 PUT /servers/{}/events/{}
   Does:     Edit an event
   For:      both
-  Request:  name: text, about: text, place: text, channel_id, starts: integer, ends: integer (starts and ends in seconds since 1970)
+  Request:  name: text, about: text, place: text, channel_id: text or null, starts: integer, ends: integer (starts and ends in seconds since 1970)
   Response: empty
   Note:     Send all fields, also those that stay the same
   Example:  {"name": "bot-access-test", "starts": 4102444800, "ends": 4102448400, "place": "Test"}
@@ -1587,7 +1595,7 @@ PUT /servers/{}/pass
 GET /servers/{}/program
   Does:     Get the badge program of a server
   For:      both
-  Response: ask, needs: [{key: text, ok: flag, have: integer, want: integer}]
+  Response: ask (null in the test, otherwise probably the same as in GET /servers/{server_id}/ask), needs: [{key: text, ok: flag, have: integer, want: integer}]
   Status:   200
   Tested:   worked
 
@@ -1625,7 +1633,7 @@ DELETE /servers/{}/reports/{}
 POST /servers/{}/roles
   Does:     Create a role
   For:      both
-  Request:  name: text, color: text (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
+  Request:  name: text, color: text or null (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
   Response: role id
   Example:  {"name": "bot-access-test", "permissions": "0"}
   Status:   201
@@ -1643,7 +1651,7 @@ PUT /servers/{}/roles
 PATCH /servers/{}/roles/{}
   Does:     Edit a role
   For:      both
-  Request:  name: text, color: text (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
+  Request:  name: text, color: text or null (such as #fc2673), icon, hoist: flag, permissions: text (a number), mentionable: flag
   Response: empty
   Example:  {"name": "bot-access-test"}
   Status:   204
@@ -1733,7 +1741,7 @@ PATCH /voice
 DELETE /voice
   Does:     Leave the call
   For:      both
-  Query:    seat
+  Query:    seat: integer (optional)
   Request:  none
   Response: empty
   Status:   204
@@ -1763,7 +1771,7 @@ GET /wear
 POST /webhooks/{}/{}
   Does:     Post through a webhook
   For:      anyone with the address (hook id and key)
-  Request:  content: text, text, cards: [Card], name: text
+  Request:  content: text, text: text, cards: [CardInput], name: text
   Response: Message
   Note:     A webhook can post 30 times a minute
   Note:     The text of the message goes in `content` or in `text`
@@ -1773,7 +1781,7 @@ POST /webhooks/{}/{}
 PATCH /webhooks/{}/{}/messages/{}
   Does:     Edit a message of a webhook
   For:      anyone with the address (hook id and key)
-  Request:  content: text, cards: [Card], ... (other fields not known)
+  Request:  content: text, cards: [CardInput], ... (other fields not known)
   Response: Message
   Note:     Unlike with a normal message, leaving out `cards` removes them
   Status:   200
@@ -1813,6 +1821,9 @@ Button
   id, label: text, url: text or null, main: flag
 Card
   title: text, text: text, url?: text or null, color?: text or null (such as #fc2673), fields: [{name: text, value: text}], footer: text, picture?: text, preview: flag, git?
+CardInput
+  title?: text, text?: text, url?: text or null, color?: text or null (such as #fc2673), fields?: [{name: text, value: text}], footer?: text, picture?: text, preview?: flag
+  A card to send. It needs a title, text, a picture or fields
 Challenge
   challenge, rp, user?, have?
 Channel
@@ -1822,6 +1833,9 @@ Command
   id?, app_id?, server_id?: text or null, kind? (chat | message | person), name: text, about?: text, options?: [CommandOption], needs?: text (permissions, a number)
 CommandOption
   name: text, about: text, kind (text | number | flag | person | channel | role), required: flag, choices?: [text], suggest: flag
+CommandOptionInput
+  name: text, about?: text, kind? (text | number | flag | person | channel | role), required?: flag, choices?: [text], suggest?: flag
+  An option to send. Without kind it is text
 Connected
   id, bot: User, scopes, at, personal (all required)
 Delivery
@@ -1878,7 +1892,7 @@ Passkey
 Place
   id, name: text, icon: text, badge: text or null
 Poll
-  question: text, choices: [{text: text, votes: [any]}], many: flag, ends: integer
+  question: text, choices: [{text: text, votes: [user id]}], many: flag, ends: integer
 Quote
   author, post_id, server, channel, at, content, named, files, cards, reactions, when, gone
 Reaction

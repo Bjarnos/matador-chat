@@ -20,7 +20,8 @@ REFERENCE = ROOT / "analysis" / "api_reference.txt"
 BOT_ACCESS = ROOT / "analysis" / "bot_access.txt"
 INTRODUCTION = ROOT / "docs" / "api.md"
 PAGE = ROOT / "docs" / "api.html"
-PYTHON_DOCS = "https://matador.bjarnos.dev/matador"
+PYTHON_DOCS = "https://matador.bjarnos.dev"
+NO_TOKEN = "This works without a token"
 
 ENDPOINT = re.compile(r"^(GET|POST|PUT|PATCH|DELETE) (/\S*)\n((?:  .+\n)+)", re.MULTILINE)
 TYPE = re.compile(r"^(\w+)\n((?:  .+\n?)+)", re.MULTILINE)
@@ -209,7 +210,7 @@ def read_types(text):
                 name: describe(value, ["not always there"])
                 for name, value in read_shape(re.sub(r"(?<=\w) (?=\{)", ": ", extra))["properties"].items()
             }
-        if "required" not in schema:
+        if "required" not in schema and "?" not in shape:
             notes.append("which of these fields are always there is not known")
         schema = describe(schema, notes)
         if parents:
@@ -247,9 +248,10 @@ def python_calls():
     owners += [("bot", bot), ("app", OAuthApp("id", "https://example.com"))]
     for owner, thing in owners:
         for name, method in inspect.getmembers(thing, inspect.iscoroutinefunction):
-            if name.startswith("_"):
+            if name.startswith("_") or name == "request":
                 continue
-            where = f"{method.__module__.replace('matador.', '')}.html#{method.__qualname__}"
+            module = "matador" if method.__module__ == "matador.bot" else method.__module__.replace(".", "/")
+            where = f"{module}.html#{method.__qualname__}"
             source = inspect.getsource(method)
             routes = CALL.findall(source) + [("POST", route) for route in re.findall(r'_post\(\s*"([^"]+)"', source)]
             routes += [("GET", route) for route in re.findall(r'_get\("([^"]+)"', source)]
@@ -276,9 +278,17 @@ def tag_of(path):
 
 
 def query_parameters(facts):
-    names = [name.strip() for line in facts.get("Query", []) for name in line.split(",")]
-    return [{"name": name, "in": "query", "description": "Whether this is required is not known.", "schema": {"type": "string"}}
-            for name in names]
+    parameters = []
+    for line in facts.get("Query", []):
+        for name, schema in read_shape(line)["properties"].items():
+            note = schema.get("description", "")
+            parameter = {"name": name, "in": "query", "schema": {"type": schema.get("type", "string")}}
+            if note == "Required.":
+                parameter["required"] = True
+            elif note != "Optional.":
+                parameter["description"] = "Whether this is required is not known."
+            parameters.append(parameter)
+    return parameters
 
 
 def request_body(shape, examples, tested):
@@ -292,7 +302,8 @@ def request_body(shape, examples, tested):
     kind = "application/json"
     if shape.startswith("form fields: "):
         kind, shape = "application/x-www-form-urlencoded", shape.removeprefix("form fields: ")
-    content = {"schema": read_shape(shape)}
+    required = shape.endswith("(all required)")
+    content = {"schema": read_shape(shape.removesuffix("(all required)"), required)}
     if examples:
         content["examples"] = {"tested": {"summary": tested, "value": json.loads(examples[0])}}
     return {"content": {kind: content}}
@@ -316,8 +327,8 @@ def success(shape):
     return {"description": text, "content": {"application/json": {"schema": schema}}}
 
 
-def security_of(path, who):
-    if who.startswith("anyone"):
+def security_of(path, who, notes):
+    if who.startswith("anyone") or NO_TOKEN in notes:
         return []
     if who.startswith("oauth"):
         return [{"accessToken": []}] if path in ("/oauth/me", "/oauth/servers") else []
@@ -365,7 +376,7 @@ def make_operation(method, path, facts, access, calls):
         "summary": facts["Does"][0],
         "description": "\n\n".join(lines),
         "operationId": re.sub(r"\W+", "_", f"{method.lower()}{path.format(*names)}").strip("_"),
-        "security": security_of(path, who),
+        "security": security_of(path, who, facts.get("Note", [])),
         "parameters": [
             {"name": name, "in": "path", "required": True, "schema": {"type": "string"}} for name in names
         ] + query_parameters(facts),
@@ -459,7 +470,8 @@ def build():
             },
             "responses": {
                 "Error": {
-                    "description": "Matador refused the request. Which statuses each endpoint uses is not known.",
+                    "description": "Matador refused the request. Which statuses each endpoint uses is not known. "
+                                   "Some errors with the status 400 or 415 are plain text.",
                     "content": {"application/json": {"schema": {
                         "type": "object",
                         "properties": {

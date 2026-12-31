@@ -15,7 +15,8 @@ What is missing is marked:
 Whether a field can be `null` is mostly not known either. Request fields are those that the web client or the Python library sends. There can be more, and which ones are
 required is mostly not known. The `message` of an error often names the one that is missing.
 
-Endpoints that refuse bots are left out.
+Endpoints that are only for people are left out. Some of the others did not work for a bot in a test either, such as those that
+need the owner of a server. Each of them says why.
 
 # Basics
 
@@ -37,6 +38,9 @@ Webhooks have a key in their address instead, and OAuth uses an access token.
 
 An error has a `code` for programs, such as `forbidden`, and a `message` for people. OAuth can use `error` and
 `error_description` instead. The full list of codes is not known.
+
+Some errors are plain text instead of JSON, so check the Content-Type before you read them. This happens with the status 400 when
+something in the query is wrong or missing, and with 415 when a form has the wrong Content-Type.
 
 ## Limits
 
@@ -174,7 +178,7 @@ Untested ones can have more fields.
 
 | Event | Content |
 |---|---|
-| `READY` ✓ | `me`: `User`, `servers`: [`Server`], `dms`: [`Dm`], `relations`: the same as in `RELATION_UPDATE`, `notify`: the same as in `NOTIFY_UPDATE` |
+| `READY` ✓ | `me`: `Me`, `servers`: [`Server`], `dms`: [`Dm`], `relations`: the same as in `RELATION_UPDATE`, `notify`: the same as in `NOTIFY_UPDATE`, `voice`: a list that was empty in the test, probably of `VoiceState` |
 | `ME_UPDATE` ✓ | The same as `me` in `READY` |
 | `THREAD_JOIN` ✓ | `id` of the thread, `joined`: whether you joined or left |
 | `READ` ✓ | `channel_id`, `message_id` |
