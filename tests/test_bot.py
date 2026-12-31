@@ -316,6 +316,23 @@ class Server(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.seen, [("PUT", "/oauth/servers/5", {"access_token": "abc"})])
         self.assertEqual(self.auth, "Bot secret")
 
+    async def test_handlers_can_ask_what_was_there_before(self):
+        seen = []
+
+        @self.bot.on("CHANNEL_CREATE")
+        async def compare(data, before):
+            seen.append((before and before["name"], data["name"]))
+
+        @self.bot.on("CHANNEL_CREATE")
+        async def plain(data):
+            seen.append(data["name"])
+
+        self.bot.dispatch({"t": "READY", "d": {"servers": [{"id": "5"}]}})
+        for name in ("a", "b"):
+            self.bot.dispatch({"t": "CHANNEL_CREATE", "d": {"server_id": "5", "id": "6", "name": name}})
+        await asyncio.sleep(0.01)
+        self.assertEqual(seen, [(None, "a"), "a", ("a", "b"), "b"])
+
     async def test_wait_for(self):
         def message(content):
             return {"t": "MESSAGE_CREATE", "d": {"id": "6", "channel_id": "5", "content": content}}

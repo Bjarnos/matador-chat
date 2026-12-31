@@ -47,7 +47,7 @@ bot.run()
 | `bot.hooks` | `create`, `send`, `edit_message`: posting through webhooks |
 | `bot.files` | `upload` |
 | `bot.account` | `edit_me` for the name, picture and status of the bot |
-| `bot.cache` | `server`, `channel`, `role`, `member`: what the bot can see, without a request |
+| `bot.cache` | `server`, `channel`, `role`, `member`, `voice`, `permissions`, `allowed`, `rank`: what the bot can see, without a request |
 
 Commands can answer with cards, buttons, menus and forms. Handle those with `@bot.button(id)`, `@bot.menu(id)` and `@bot.form(id)`.
 
@@ -74,6 +74,15 @@ await bot.messages.send(channel_id, "The report", files=[Path("report.pdf")])
 await bot.roles.create(server_id, name="Helper", permissions=Permissions.KICK_MEMBERS | Permissions.MUTE_MEMBERS)
 answer = await bot.wait_for("MESSAGE_CREATE", lambda m: m["channel_id"] == channel_id, timeout=60)
 press = await bot.wait_for_interaction("confirm", timeout=60)
+```
+
+`bot.cache` is up to date before your handlers run. Add an argument called `before` to also get what an event replaced:
+
+```python
+@bot.on("VOICE")
+async def on_voice(state, before):
+    if not before:
+        print("Someone joined a call")
 ```
 
 ### Calls

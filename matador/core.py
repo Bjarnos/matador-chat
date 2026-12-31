@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import logging
 
@@ -11,6 +12,13 @@ from .logs import current_shard, log
 
 MAX_RECONNECT_DELAY = 60
 CONNECTION_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, OSError)
+
+
+def _wants_before(handler):
+    try:
+        return "before" in inspect.signature(handler).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 class Core:
@@ -88,9 +96,22 @@ class Core:
         account, such as a new name. `VOICE` comes when someone joins a call or their state in it changes.
 
         For `MESSAGE_CREATE` and `MESSAGE_UPDATE` the dict is a `matador.Message`, which you can `reply` to.
+
+        `Bot.cache` already has the change when your handler runs. To compare, add an argument called `before`:
+
+        ```python
+        @bot.on("MEMBER_UPDATE")
+        async def on_member(data, before):
+            if before and before.get("nick") != data["member"].get("nick"):
+                print("New nickname")
+        ```
+
+        It has what was in `Bot.cache` until then, or `None` if there was nothing. This works for `SERVER_UPDATE`,
+        `SERVER_DELETE`, `CHANNEL_CREATE`, `CHANNEL_DELETE`, `MEMBER_UPDATE`, `MEMBER_LEAVE`, `USER_UPDATE`,
+        `ME_UPDATE`, `VOICE` and `VOICE_END`. For other events it is always `None`.
         """
         def add(handler):
-            self._events.setdefault(event, []).append(handler)
+            self._events.setdefault(event, []).append((handler, _wants_before(handler)))
             return handler
 
         return add
@@ -143,8 +164,9 @@ class Core:
     def dispatch(self, event):
         """Pass an event on to its handlers."""
         kind, data = event.get("t"), event.get("d")
+        before = None
         try:
-            self.cache.update(kind, data)
+            before = self.cache.update(kind, data)
         except Exception:
             log.exception("Could not update the cache for %s", kind)
         if kind in ("MESSAGE_CREATE", "MESSAGE_UPDATE"):
@@ -154,8 +176,8 @@ class Core:
         if kind == "VOICE_MOVE":
             self.voice._call_moved(data["channel_id"])
         self._wake(kind, data)
-        for handler in self._events.get(kind, []):
-            self._spawn(handler, data)
+        for handler, wants_before in self._events.get(kind, []):
+            self._spawn(handler, data, **({"before": before} if wants_before else {}))
 
     async def prepare(self):
         """Runs before connecting. Override it to set things up.

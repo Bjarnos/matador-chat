@@ -1,6 +1,6 @@
 import unittest
 
-from matador import Cache
+from matador import Cache, Permissions
 
 
 def user(id, name="x"):
@@ -93,6 +93,76 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(self.cache.channel("8"), {
             "id": "8", "users": [user("2", "new"), user("3")], "seen": [{"user_id": "2", "message_id": "21"}],
         })
+
+    def test_lookups_follow_changes(self):
+        self.cache.update("CHANNEL_CREATE", {"server_id": "5", "id": "9", "parent_id": "6"})
+        self.assertEqual((self.cache.server_of("9"), self.cache.server_of("8")), ("5", None))
+        self.assertEqual((self.cache.family("9"), self.cache.family("8")), (["9", "6"], []))
+        self.cache.update("SERVER_UPDATE", {"id": "5", "roles": [{"id": "70"}], "channels": [{"id": "9"}], "members": []})
+        self.assertEqual((self.cache.role("5", "7"), self.cache.role("5", "70")), (None, {"id": "70"}))
+        self.assertEqual((self.cache.channel("6"), self.cache.channel("9")), (None, {"id": "9"}))
+        self.cache.update("SERVER_UPDATE", {"id": "5", "name": "new"})
+        self.assertEqual((self.cache.role("5", "70"), self.cache.server_of("9")), ({"id": "70"}, "5"))
+        self.cache.update("SERVER_DELETE", {"id": "5"})
+        self.assertEqual((self.cache.channel("9"), self.cache.server_of("9"), self.cache.member("5", "1")), (None,) * 3)
+        self.cache.update("SERVER_CREATE", {"id": "5"})
+        self.cache.update("CHANNEL_CREATE", {"server_id": "5", "id": "9"})
+        self.assertEqual(self.cache.server("5")["channels"], [{"server_id": "5", "id": "9"}])
+        self.cache.update("READY", {"me": user("1")})
+        self.assertEqual((self.cache.channel("9"), self.cache.role("5", "70")), (None, None))
+
+    def test_voice(self):
+        def state(person, channel):
+            return {"user_id": person, "channel_id": channel}
+
+        self.cache.update("CHANNEL_CREATE", {"server_id": "5", "id": "9"})
+        self.assertIsNone(self.cache.update("VOICE", state("1", "6")))
+        self.assertEqual(self.cache.update("VOICE", state("1", "9")), state("1", "6"))
+        self.assertIsNone(self.cache.update("VOICE_END", state("1", "6")))
+        self.assertEqual(self.cache.voice, {"1": state("1", "9")})
+        self.assertEqual(self.cache.update("VOICE_END", state("1", "9")), state("1", "9"))
+        for kind, data in (("MEMBER_LEAVE", {"server_id": "5", "user_id": "1"}),
+                           ("CHANNEL_DELETE", {"server_id": "5", "id": "6"}), ("SERVER_DELETE", {"id": "5"})):
+            self.setUp()
+            self.cache.update("VOICE", state("1", "6"))
+            self.cache.update("VOICE", state("2", "8"))
+            self.cache.update(kind, data)
+            self.assertEqual(self.cache.voice, {"2": state("2", "8")}, kind)
+        self.cache.update("READY", {"voice": [state("3", "8")]})
+        self.assertEqual(self.cache.voice, {"3": state("3", "8")})
+
+    def test_updates_return_what_was_there(self):
+        old = self.cache.member("5", "1")
+        new = {"user": user("1"), "roles": ["7"]}
+        self.assertIs(self.cache.update("MEMBER_UPDATE", {"server_id": "5", "member": new}), old)
+        self.assertEqual(old["roles"], [])
+        self.assertIsNone(self.cache.update("MEMBER_JOIN", {"server_id": "5", "member": {"user": user("2"), "roles": []}}))
+        self.assertEqual(self.cache.update("USER_UPDATE", user("1", "new")), user("1"))
+        self.assertEqual(self.cache.update("MEMBER_LEAVE", {"server_id": "5", "user_id": "1"})["roles"], ["7"])
+        self.assertIsNone(self.cache.update("MEMBER_LEAVE", {"server_id": "5", "user_id": "1"}))
+        self.assertEqual(self.cache.update("CHANNEL_CREATE", {"server_id": "5", "id": "6", "name": "b"})["name"], "a")
+        self.assertEqual(self.cache.update("CHANNEL_DELETE", {"server_id": "5", "id": "6"})["name"], "b")
+        self.assertEqual(self.cache.update("SERVER_DELETE", {"id": "5"})["id"], "5")
+
+    def test_permissions(self):
+        def role(id, position, permissions):
+            return {"id": id, "position": position, "permissions": str(int(permissions))}
+
+        self.cache.update("SERVER_UPDATE", {"id": "5", "owner_id": "1", "roles": [
+            role("5", 0, Permissions.VIEW_CHANNELS), role("7", 2, Permissions.KICK_MEMBERS),
+            role("70", 3, Permissions.ADMINISTRATOR),
+        ]})
+        for person, roles in (("2", []), ("3", ["7", "gone"]), ("4", ["7", "70"])):
+            self.cache.update("MEMBER_JOIN", {"server_id": "5", "member": {"user": user(person), "roles": roles}})
+        view, kick, ban = Permissions.VIEW_CHANNELS, Permissions.KICK_MEMBERS, Permissions.BAN_MEMBERS
+        self.assertEqual([self.cache.permissions("5", person) for person in ("2", "3", "9")], [view, view | kick, 0])
+        for person in ("1", "4"):
+            self.assertIn(ban, self.cache.permissions("5", person))
+            self.assertEqual(self.cache.missing("5", person, ban | 1 << 12), 0)
+        self.assertEqual(self.cache.missing("5", "3", kick | ban), ban)
+        self.assertEqual([self.cache.allowed("5", person, kick) for person in "1239"], [True, False, True, False])
+        self.assertEqual([self.cache.rank("5", person) for person in "12349"], [float("inf"), 0, 2, 3, 0])
+        self.assertEqual([self.cache.is_owner("5", "1"), self.cache.is_owner("0", None)], [True, False])
 
     def test_unknown_events_and_servers_are_ignored(self):
         self.cache.update("SOMETHING_NEW", None)
