@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import json
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from matador import ApiError, Bot
+from matador import ApiError, Bot, Cache
 
 CASES = Path(__file__).parents[2] / "spec" / "cases"
 real_sleep = asyncio.sleep
@@ -92,6 +93,23 @@ class Cases(unittest.IsolatedAsyncioTestCase):
                         await self.bot.listen()
                 self.assertEqual(self.waits, case["waits"])
                 self.assertEqual(self.answers, [])
+
+    def test_cache(self):
+        cases = json.loads((CASES / "cache.json").read_text())
+        for case in cases["cases"]:
+            cache = Cache()
+            cache.update("READY", copy.deepcopy(cases["ready"]))
+            for step in case["steps"]:
+                with self.subTest(case["name"], step=step):
+                    if "event" in step:
+                        before = cache.update(step["event"], copy.deepcopy(step["data"]))
+                        if "before" in step:
+                            self.assertEqual(before, step["before"])
+                        continue
+                    name, *args = step["get"]
+                    found = getattr(cache, name)
+                    found = found(*args) if callable(found) else found
+                    self.assertEqual("highest" if found == float("inf") else found, step["is"])
 
 
 if __name__ == "__main__":

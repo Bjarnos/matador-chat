@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, mock, test } from "node:test";
-import { ApiError, Bot } from "../src/index.ts";
+import { ApiError, Bot, Cache } from "../src/index.ts";
 import { timing } from "../src/timing.ts";
 import { FakeMatador, reply } from "./server.ts";
 
@@ -67,6 +67,34 @@ describe("gateway", () => {
       else await bot.start();
       assert.deepEqual(waits, expected);
       assert.equal(left.length, 0);
+    });
+  }
+});
+
+describe("cache", () => {
+  const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
+  // The cases are JSON, which has no maps, bigints, undefined or Infinity.
+  const plain = (value: unknown) => {
+    if (value instanceof Map) return Object.fromEntries(value);
+    if (typeof value === "bigint") return Number(value);
+    return value === Infinity ? "highest" : value ?? null;
+  };
+  const { ready, cases } = read("cache.json");
+  for (const { name, steps } of cases) {
+    test(name, () => {
+      const cache: any = new Cache();
+      cache.update("READY", structuredClone(ready));
+      for (const step of steps) {
+        if (step.event) {
+          const before = cache.update(step.event, structuredClone(step.data));
+          if ("before" in step) assert.deepEqual(before ?? null, step.before, JSON.stringify(step));
+          continue;
+        }
+        const [name, ...args] = step.get;
+        const found = cache[camel(name)];
+        const values = args.map((arg: unknown) => (typeof arg === "number" ? BigInt(arg) : arg));
+        assert.deepEqual(plain(typeof found === "function" ? found.apply(cache, values) : found), step.is, JSON.stringify(step));
+      }
     });
   }
 });

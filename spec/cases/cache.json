@@ -1,0 +1,225 @@
+{
+  "ready": {"me": {"id": "1", "name": "x"}, "servers": [{"id": "5", "owner_id": "9", "channels": [{"id": "6", "name": "a"}], "roles": [{"id": "7", "position": 1, "permissions": "0"}], "members": [{"user": {"id": "1", "name": "x"}, "roles": []}]}], "dms": [{"id": "8"}], "relations": [{"user": {"id": "3", "name": "x"}, "tie": "friend", "presence": "offline"}], "notify": [{"place_id": "5", "level": "mentions", "until": null}]},
+  "cases": [
+    {
+      "name": "finds what READY has",
+      "steps": [
+        {"get": ["me"], "is": {"id": "1", "name": "x"}},
+        {"get": ["channel", "6"], "is": {"id": "6", "name": "a"}},
+        {"get": ["channel", "8"], "is": {"id": "8"}},
+        {"get": ["role", "5", "7"], "is": {"id": "7", "position": 1, "permissions": "0"}},
+        {"get": ["member", "5", "1"], "is": {"user": {"id": "1", "name": "x"}, "roles": []}},
+        {"get": ["server_of", "6"], "is": "5"},
+        {"get": ["server_of", "8"], "is": null},
+        {"get": ["notify"], "is": {"5": {"place_id": "5", "level": "mentions", "until": null}}},
+        {"get": ["server", "0"], "is": null},
+        {"get": ["channel", "0"], "is": null},
+        {"get": ["role", "0", "7"], "is": null},
+        {"get": ["member", "5", "0"], "is": null}
+      ]
+    },
+    {
+      "name": "starts over at the next READY",
+      "steps": [
+        {"event": "READY", "data": {"me": {"id": "2", "name": "x"}, "voice": [{"user_id": "3", "channel_id": "8"}]}, "before": null},
+        {"get": ["me"], "is": {"id": "2", "name": "x"}},
+        {"get": ["servers"], "is": {}},
+        {"get": ["dms"], "is": {}},
+        {"get": ["relations"], "is": {}},
+        {"get": ["channel", "6"], "is": null},
+        {"get": ["role", "5", "7"], "is": null},
+        {"get": ["voice"], "is": {"3": {"user_id": "3", "channel_id": "8"}}}
+      ]
+    },
+    {
+      "name": "follows channels",
+      "steps": [
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9", "name": "b"}, "before": null},
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9", "name": "c"}, "before": {"server_id": "5", "id": "9", "name": "b"}},
+        {"get": ["server", "5"], "is": {"id": "5", "owner_id": "9", "channels": [{"id": "6", "name": "a"}, {"server_id": "5", "id": "9", "name": "c"}], "roles": [{"id": "7", "position": 1, "permissions": "0"}], "members": [{"user": {"id": "1", "name": "x"}, "roles": []}]}},
+        {"event": "CHANNEL_DELETE", "data": {"server_id": "5", "id": "9"}, "before": {"server_id": "5", "id": "9", "name": "c"}},
+        {"get": ["channel", "9"], "is": null},
+        {"get": ["server_of", "9"], "is": null},
+        {"event": "CHANNEL_DELETE", "data": {"server_id": "5", "id": "9"}, "before": null}
+      ]
+    },
+    {
+      "name": "follows members",
+      "steps": [
+        {"event": "MEMBER_JOIN", "data": {"server_id": "5", "member": {"user": {"id": "2", "name": "x"}, "roles": []}}, "before": null},
+        {"event": "MEMBER_UPDATE", "data": {"server_id": "5", "member": {"user": {"id": "2", "name": "x"}, "roles": ["7"]}}, "before": {"user": {"id": "2", "name": "x"}, "roles": []}},
+        {"event": "PRESENCE_UPDATE", "data": {"user_id": "2", "presence": "idle"}, "before": null},
+        {"event": "USER_UPDATE", "data": {"id": "2", "name": "new"}, "before": {"id": "2", "name": "x"}},
+        {"get": ["member", "5", "2"], "is": {"user": {"id": "2", "name": "new"}, "roles": ["7"], "presence": "idle"}},
+        {"event": "MEMBER_LEAVE", "data": {"server_id": "5", "user_id": "2"}, "before": {"user": {"id": "2", "name": "new"}, "roles": ["7"], "presence": "idle"}},
+        {"get": ["member", "5", "2"], "is": null},
+        {"event": "MEMBER_LEAVE", "data": {"server_id": "5", "user_id": "2"}, "before": null}
+      ]
+    },
+    {
+      "name": "keeps the members when a server changes",
+      "steps": [
+        {"event": "SERVER_UPDATE", "data": {"id": "5", "name": "new", "roles": [{"id": "70", "position": 2, "permissions": "0"}], "channels": [{"id": "60"}], "members": []}},
+        {"get": ["member", "5", "1"], "is": {"user": {"id": "1", "name": "x"}, "roles": []}},
+        {"get": ["role", "5", "7"], "is": null},
+        {"get": ["role", "5", "70"], "is": {"id": "70", "position": 2, "permissions": "0"}},
+        {"get": ["channel", "6"], "is": null},
+        {"get": ["channel", "60"], "is": {"id": "60"}},
+        {"event": "SERVER_UPDATE", "data": {"id": "5", "name": "newer"}},
+        {"get": ["server", "5"], "is": {"id": "5", "owner_id": "9", "name": "newer", "roles": [{"id": "70", "position": 2, "permissions": "0"}], "channels": [{"id": "60"}], "members": [{"user": {"id": "1", "name": "x"}, "roles": []}]}}
+      ]
+    },
+    {
+      "name": "forgets a server and adds it again",
+      "steps": [
+        {"event": "SERVER_DELETE", "data": {"id": "5"}, "before": {"id": "5", "owner_id": "9", "channels": [{"id": "6", "name": "a"}], "roles": [{"id": "7", "position": 1, "permissions": "0"}], "members": [{"user": {"id": "1", "name": "x"}, "roles": []}]}},
+        {"get": ["servers"], "is": {}},
+        {"get": ["channel", "6"], "is": null},
+        {"get": ["member", "5", "1"], "is": null},
+        {"event": "SERVER_CREATE", "data": {"id": "5"}, "before": null},
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9"}, "before": null},
+        {"get": ["server", "5"], "is": {"id": "5", "channels": [{"server_id": "5", "id": "9"}], "roles": [], "members": []}}
+      ]
+    },
+    {
+      "name": "keeps what is personal in a channel",
+      "steps": [
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9", "kind": "thread", "name": "a", "joined": false, "last_read": null}},
+        {"event": "THREAD_JOIN", "data": {"id": "9", "joined": true}, "before": null},
+        {"event": "READ", "data": {"channel_id": "9", "message_id": "20"}, "before": null},
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9", "kind": "thread", "name": "b", "joined": false, "last_read": null}},
+        {"get": ["channel", "9"], "is": {"server_id": "5", "id": "9", "kind": "thread", "name": "b", "joined": true, "last_read": "20"}},
+        {"event": "SERVER_UPDATE", "data": {"id": "5", "channels": [{"server_id": "5", "id": "9", "kind": "thread", "name": "a", "joined": false, "last_read": null}]}},
+        {"get": ["channel", "9"], "is": {"server_id": "5", "id": "9", "kind": "thread", "name": "a", "joined": true, "last_read": "20"}}
+      ]
+    },
+    {
+      "name": "lists what a channel is in",
+      "steps": [
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9", "parent_id": "6"}},
+        {"get": ["family", "9"], "is": ["9", "6"]},
+        {"get": ["family", "8"], "is": []},
+        {"get": ["family", "0"], "is": []},
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "6", "parent_id": "9"}},
+        {"get": ["family", "9"], "is": ["9", "6"]}
+      ]
+    },
+    {
+      "name": "follows this account and its friends",
+      "steps": [
+        {"event": "ME_UPDATE", "data": {"id": "1", "name": "new"}, "before": {"id": "1", "name": "x"}},
+        {"get": ["me"], "is": {"id": "1", "name": "new"}},
+        {"event": "USER_UPDATE", "data": {"id": "3", "name": "new"}, "before": {"id": "3", "name": "x"}},
+        {"event": "PRESENCE_UPDATE", "data": {"user_id": "3", "presence": "online"}},
+        {"event": "RELATION_UPDATE", "data": {"user": {"id": "4", "name": "x"}, "tie": "outgoing", "presence": "offline"}},
+        {"get": ["relations"], "is": {"3": {"user": {"id": "3", "name": "new"}, "tie": "friend", "presence": "online"}, "4": {"user": {"id": "4", "name": "x"}, "tie": "outgoing", "presence": "offline"}}},
+        {"event": "RELATION_REMOVE", "data": {"user_id": "3"}},
+        {"get": ["relations"], "is": {"4": {"user": {"id": "4", "name": "x"}, "tie": "outgoing", "presence": "offline"}}}
+      ]
+    },
+    {
+      "name": "follows notification settings",
+      "steps": [
+        {"event": "NOTIFY_UPDATE", "data": {"place_id": "6", "level": "none", "until": null}},
+        {"event": "NOTIFY_UPDATE", "data": {"place_id": "5", "level": null, "until": null}},
+        {"get": ["notify"], "is": {"6": {"place_id": "6", "level": "none", "until": null}}}
+      ]
+    },
+    {
+      "name": "follows direct messages",
+      "steps": [
+        {"event": "DM_CREATE", "data": {"id": "8", "users": [{"id": "2", "name": "x"}, {"id": "3", "name": "x"}]}},
+        {"event": "USER_UPDATE", "data": {"id": "2", "name": "new"}, "before": {"id": "2", "name": "x"}},
+        {"event": "RECEIPT", "data": {"channel_id": "8", "user_id": "2", "message_id": "20"}},
+        {"event": "RECEIPT", "data": {"channel_id": "8", "user_id": "2", "message_id": "21"}},
+        {"event": "READ", "data": {"channel_id": "8", "message_id": "22"}},
+        {"get": ["channel", "8"], "is": {"id": "8", "users": [{"id": "2", "name": "new"}, {"id": "3", "name": "x"}], "seen": [{"user_id": "2", "message_id": "21"}], "last_read": "22"}},
+        {"event": "DM_DELETE", "data": {"id": "8"}},
+        {"get": ["dms"], "is": {}}
+      ]
+    },
+    {
+      "name": "follows calls, also when someone moves",
+      "steps": [
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "5", "id": "9"}},
+        {"event": "VOICE", "data": {"user_id": "1", "channel_id": "6"}, "before": null},
+        {"event": "VOICE", "data": {"user_id": "1", "channel_id": "9"}, "before": {"user_id": "1", "channel_id": "6"}},
+        {"event": "VOICE_END", "data": {"user_id": "1", "channel_id": "6"}, "before": null},
+        {"get": ["voice"], "is": {"1": {"user_id": "1", "channel_id": "9"}}},
+        {"event": "VOICE_END", "data": {"user_id": "1", "channel_id": "9"}, "before": {"user_id": "1", "channel_id": "9"}},
+        {"get": ["voice"], "is": {}}
+      ]
+    },
+    {
+      "name": "ends calls after MEMBER_LEAVE",
+      "steps": [
+        {"event": "VOICE", "data": {"user_id": "1", "channel_id": "6"}},
+        {"event": "VOICE", "data": {"user_id": "2", "channel_id": "8"}},
+        {"event": "MEMBER_LEAVE", "data": {"server_id": "5", "user_id": "1"}},
+        {"get": ["voice"], "is": {"2": {"user_id": "2", "channel_id": "8"}}}
+      ]
+    },
+    {
+      "name": "ends calls after CHANNEL_DELETE",
+      "steps": [
+        {"event": "VOICE", "data": {"user_id": "1", "channel_id": "6"}},
+        {"event": "VOICE", "data": {"user_id": "2", "channel_id": "8"}},
+        {"event": "CHANNEL_DELETE", "data": {"server_id": "5", "id": "6"}},
+        {"get": ["voice"], "is": {"2": {"user_id": "2", "channel_id": "8"}}}
+      ]
+    },
+    {
+      "name": "ends calls after SERVER_DELETE",
+      "steps": [
+        {"event": "VOICE", "data": {"user_id": "1", "channel_id": "6"}},
+        {"event": "VOICE", "data": {"user_id": "2", "channel_id": "8"}},
+        {"event": "SERVER_DELETE", "data": {"id": "5"}},
+        {"get": ["voice"], "is": {"2": {"user_id": "2", "channel_id": "8"}}}
+      ]
+    },
+    {
+      "name": "adds up permissions",
+      "steps": [
+        {"event": "SERVER_UPDATE", "data": {"id": "5", "owner_id": "1", "roles": [{"id": "5", "position": 0, "permissions": "1024"}, {"id": "7", "position": 2, "permissions": "32"}, {"id": "70", "position": 3, "permissions": "1"}]}},
+        {"event": "MEMBER_JOIN", "data": {"server_id": "5", "member": {"user": {"id": "2", "name": "x"}, "roles": []}}, "before": null},
+        {"event": "MEMBER_JOIN", "data": {"server_id": "5", "member": {"user": {"id": "3", "name": "x"}, "roles": ["7", "gone"]}}, "before": null},
+        {"event": "MEMBER_JOIN", "data": {"server_id": "5", "member": {"user": {"id": "4", "name": "x"}, "roles": ["7", "70"]}}, "before": null},
+        {"get": ["permissions", "5", "2"], "is": 1024},
+        {"get": ["permissions", "5", "3"], "is": 1056},
+        {"get": ["permissions", "5", "9"], "is": 0},
+        {"get": ["permissions", "5", "1"], "is": 134213631},
+        {"get": ["permissions", "5", "4"], "is": 134213631},
+        {"get": ["missing", "5", "3", 96], "is": 64},
+        {"get": ["missing", "5", "4", 4160], "is": 0},
+        {"get": ["allowed", "5", "1", 32], "is": true},
+        {"get": ["allowed", "5", "2", 32], "is": false},
+        {"get": ["allowed", "5", "3", 32], "is": true},
+        {"get": ["allowed", "5", "9", 32], "is": false},
+        {"get": ["rank", "5", "1"], "is": "highest"},
+        {"get": ["rank", "5", "2"], "is": 0},
+        {"get": ["rank", "5", "3"], "is": 2},
+        {"get": ["rank", "5", "4"], "is": 3},
+        {"get": ["rank", "5", "9"], "is": 0},
+        {"get": ["is_owner", "5", "1"], "is": true},
+        {"get": ["is_owner", "5", "2"], "is": false},
+        {"get": ["is_owner", "0", "1"], "is": false}
+      ]
+    },
+    {
+      "name": "ignores what it does not know",
+      "steps": [
+        {"event": "SOMETHING_NEW", "data": null, "before": null},
+        {"event": "CHANNEL_CREATE", "data": {"server_id": "0", "id": "9"}, "before": null},
+        {"event": "CHANNEL_DELETE", "data": {"server_id": "0", "id": "9"}, "before": null},
+        {"event": "MEMBER_JOIN", "data": {"server_id": "0", "member": {"user": {"id": "2", "name": "x"}, "roles": []}}, "before": null},
+        {"event": "THREAD_JOIN", "data": {"id": "9", "joined": true}},
+        {"event": "READ", "data": {"channel_id": "9", "message_id": "1"}},
+        {"event": "RECEIPT", "data": {"channel_id": "9", "user_id": "1", "message_id": "1"}},
+        {"event": "RELATION_REMOVE", "data": {"user_id": "9"}},
+        {"event": "NOTIFY_UPDATE", "data": {"place_id": "9", "level": null, "until": null}},
+        {"get": ["channel", "9"], "is": null},
+        {"get": ["member", "0", "2"], "is": null}
+      ]
+    }
+  ]
+}

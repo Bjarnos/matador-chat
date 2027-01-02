@@ -1,0 +1,92 @@
+name: Release TypeScript
+
+on:
+  push:
+    tags: ["typescript-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-typescript
+
+jobs:
+  test:
+    # Moving a tag that already exists must not release again.
+    if: github.event.created
+    uses: ./.github/workflows/tests-typescript.yml
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Check that the tag matches the version
+        run: |
+          version=$(node -p 'require("./typescript/package.json").version')
+          if [ "$TAG" != "typescript-v$version" ]; then
+            echo "::error::The tag is $TAG, but typescript/package.json has version $version"
+            exit 1
+          fi
+      - name: Read the release notes from the tag
+        run: |
+          # Checkout can leave out the annotation, so fetch the tag itself.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != "tag" ]; then
+            echo "::error::$TAG has no annotation. Make releases with scripts/release.py"
+            exit 1
+          fi
+          git for-each-ref --format='%(contents)' "refs/tags/$TAG" | sed '/^-----BEGIN .*SIGNATURE-----$/,$d' > notes.md
+      - run: npm ci && mkdir dist-npm && npm pack --pack-destination dist-npm
+        working-directory: typescript
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: typescript/dist-npm/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+
+  npm:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - run: npm publish ./dist/*.tgz --access public
+
+  github:
+    needs: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - run: gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file notes.md

@@ -89,6 +89,23 @@ test("a failing handler does not stop the others", async () => {
   assert.equal(errors.mock.callCount(), 1);
 });
 
+test("handlers get what was in the cache before", async () => {
+  const seen: unknown[] = [];
+  bot.on("CHANNEL_CREATE", (channel, before) => {
+    const cached = bot.cache.channel(channel.id);
+    seen.push([before?.name, cached && "name" in cached && cached.name]);
+  });
+  const errors = mock.method(console, "error", () => {});
+  const { send } = await connect();
+  send("READY", { servers: [{ id: "5", channels: [{ id: "6", name: "a" }] }] });
+  send("MEMBER_UPDATE", { server_id: "5" });
+  send("CHANNEL_CREATE", { id: "6", server_id: "5", name: "b" });
+  send("CHANNEL_CREATE", { id: "7", server_id: "5", name: "c" });
+  await until(() => seen.length === 2);
+  assert.deepEqual(seen, [["a", "b"], [undefined, "c"]]);
+  assert.equal(errors.mock.callCount(), 1);
+});
+
 test("waiting for an event", async () => {
   const { send } = await connect();
   const answer = bot.waitFor("MESSAGE_CREATE", (message) => message.content === "yes", { timeout: 5 });

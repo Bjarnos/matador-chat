@@ -1,3 +1,4 @@
+import { Cache, type Replaced } from "./cache.ts";
 import { type GatewayEvent, listen, type Shard } from "./gateway.ts";
 import { Api, type CommandsReplaceBody } from "./generated/api.ts";
 import type { EventContents } from "./generated/events.ts";
@@ -10,6 +11,8 @@ import { MAX_DELAY, timing } from "./timing.ts";
 export type EventName = keyof EventContents;
 export type EventContent<E extends EventName> =
   E extends "MESSAGE_CREATE" | "MESSAGE_UPDATE" ? LiveMessage : EventContents[E];
+/** What the cache had before the event, if anything. */
+export type EventBefore<E extends EventName> = E extends keyof Replaced ? Replaced[E] | undefined : undefined;
 export type InteractionHandler = (ctx: Interaction) => unknown;
 export type CommandFields = Omit<CommandsReplaceBody[number], "name">;
 
@@ -44,9 +47,11 @@ function prefixOf(name: string): string {
 /** An official bot, signed in with the token from the developer portal. */
 export class Bot extends Api {
   override readonly messages: LiveMessages;
+  /** What the bot can see, without a request. */
+  readonly cache = new Cache();
   readonly #options: BotOptions;
   readonly #commands: CommandsReplaceBody = [];
-  readonly #events = new Map<string, ((content: any) => unknown)[]>();
+  readonly #events = new Map<string, ((content: any, before: any) => unknown)[]>();
   readonly #handlers = new Map<string, InteractionHandler>();
   readonly #waiters = new Set<Waiter>();
   #running: AbortController | undefined;
@@ -71,8 +76,13 @@ export class Bot extends Api {
     return this.http.request(method, route, ids, options);
   }
 
-  /** Handle a live event. `READY` comes first, each time the bot connects. */
-  on<E extends EventName>(event: E, handler: (content: EventContent<E>) => unknown): this {
+  /**
+   * Handle a live event. `READY` comes first, each time the bot connects.
+   *
+   * `bot.cache` already has the change when your handler runs. For events that replace or remove something,
+   * `before` is what it had until then.
+   */
+  on<E extends EventName>(event: E, handler: (content: EventContent<E>, before: EventBefore<E>) => unknown): this {
     this.#events.set(event, [...(this.#events.get(event) ?? []), handler]);
     return this;
   }
@@ -197,19 +207,25 @@ export class Bot extends Api {
     return woken;
   }
 
-  async #run(handler: (content: any) => unknown, content: unknown): Promise<void> {
+  async #run(handler: () => unknown): Promise<void> {
     try {
-      await handler(content);
+      await handler();
     } catch (error) {
       console.error("A handler failed:", error);
     }
   }
 
   #dispatch({ t: kind, d: data }: GatewayEvent): void {
+    let before: unknown;
+    try {
+      before = this.cache.update(kind as EventName, data as never);
+    } catch (error) {
+      console.error(`Could not update the cache for ${kind}:`, error);
+    }
     const isMessage = kind === "MESSAGE_CREATE" || kind === "MESSAGE_UPDATE";
     const content = isMessage ? this.messages.wrap(data as Message) : data;
     this.#wake(kind, content);
-    for (const handler of this.#events.get(kind) ?? []) void this.#run(handler, content);
+    for (const handler of this.#events.get(kind) ?? []) void this.#run(() => handler(content, before));
     if (kind === "INTERACTION") this.#interact(data as EventContents["INTERACTION"]);
   }
 
@@ -218,7 +234,7 @@ export class Bot extends Api {
     const kind = ["button", "menu", "form", "suggest"].includes(data.kind) ? data.kind : "command";
     if (["button", "menu", "form"].includes(kind) && this.#wake(COMPONENT, ctx)) return;
     const handler = this.#handlers.get(`${kind} ${ctx.name}`) ?? this.#handlers.get(`${kind} ${prefixOf(ctx.name)}`);
-    if (handler) void this.#run(handler, ctx);
+    if (handler) void this.#run(() => handler(ctx));
     else console.warn(`No handler for ${kind} ${ctx.name}`);
   }
 }

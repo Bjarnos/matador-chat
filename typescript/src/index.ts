@@ -1,4 +1,5 @@
-export { Bot, type BotOptions, type CommandFields, type EventContent, type EventName } from "./bot.ts";
+export { Bot, type BotOptions, type CommandFields, type EventBefore, type EventContent, type EventName } from "./bot.ts";
+export { Cache } from "./cache.ts";
 export type { Shard } from "./gateway.ts";
 export type * from "./generated/api.ts";
 export type { EventContents } from "./generated/events.ts";
