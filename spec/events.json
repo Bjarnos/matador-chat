@@ -1,0 +1,158 @@
+{
+  "MESSAGE_CREATE": {
+    "content": "Message",
+    "seen_by": "bot"
+  },
+  "MESSAGE_UPDATE": {
+    "content": "Message",
+    "seen_by": "bot"
+  },
+  "MESSAGE_DELETE": {
+    "content": "channel_id, id",
+    "seen_by": "bot"
+  },
+  "MESSAGE_PURGE": {
+    "content": "channel_id, ids: [message id]",
+    "seen_by": "person"
+  },
+  "REACTION_ADD": {
+    "content": "channel_id, message_id, user_id, emoji: text",
+    "seen_by": "bot"
+  },
+  "REACTION_REMOVE": {
+    "content": "channel_id, message_id, user_id, emoji: text",
+    "seen_by": "bot"
+  },
+  "VOTE": {
+    "content": "channel_id, message_id, user_id, choices: [integer] (the positions of all the choices someone has now)",
+    "seen_by": "bot"
+  },
+  "TYPING_START": {
+    "content": "channel_id, user_id",
+    "seen_by": "bot"
+  },
+  "SERVER_CREATE": {
+    "content": "Server",
+    "seen_by": "bot"
+  },
+  "SERVER_UPDATE": {
+    "content": "Server (members is empty)",
+    "seen_by": "bot"
+  },
+  "SERVER_DELETE": {
+    "content": "id",
+    "seen_by": "bot"
+  },
+  "CHANNEL_CREATE": {
+    "content": "Channel (joined, last_read and pings are not right for you here)",
+    "seen_by": "bot"
+  },
+  "CHANNEL_DELETE": {
+    "content": "id, server_id",
+    "seen_by": "bot"
+  },
+  "MEMBER_JOIN": {
+    "content": "server_id, member: Member",
+    "seen_by": "bot"
+  },
+  "MEMBER_UPDATE": {
+    "content": "server_id, member: Member",
+    "seen_by": "bot"
+  },
+  "MEMBER_LEAVE": {
+    "content": "server_id, user_id",
+    "seen_by": "bot"
+  },
+  "USER_UPDATE": {
+    "content": "User",
+    "seen_by": "bot"
+  },
+  "PRESENCE_UPDATE": {
+    "content": "user_id, presence (online | idle | dnd | offline)",
+    "seen_by": "bot"
+  },
+  "RELATION_UPDATE": {
+    "content": "user: User, tie: text (such as friend or outgoing), presence (online | idle | dnd | offline)",
+    "seen_by": "person"
+  },
+  "RELATION_REMOVE": {
+    "content": "user_id",
+    "seen_by": "person"
+  },
+  "DM_CREATE": {
+    "content": "Dm",
+    "seen_by": "bot"
+  },
+  "DM_DELETE": {
+    "content": "id",
+    "seen_by": "bot"
+  },
+  "RECEIPT": {
+    "content": "channel_id, user_id, message_id (how far someone has read)",
+    "seen_by": "bot"
+  },
+  "VOICE": {
+    "content": "VoiceState",
+    "seen_by": "bot"
+  },
+  "VOICE_END": {
+    "content": "channel_id, user_id",
+    "seen_by": "bot"
+  },
+  "VOICE_MOVE": {
+    "content": "channel_id: text or null (the call to join instead, or null if you were disconnected)",
+    "seen_by": "bot"
+  },
+  "RING": {
+    "content": "channel_id, user_id (who is calling)",
+    "seen_by": "bot"
+  },
+  "RING_END": {
+    "content": "channel_id",
+    "seen_by": "bot"
+  },
+  "READY": {
+    "content": "me: Me, servers: [Server], dms: [Dm], relations: [{user: User, tie: text (such as friend or outgoing), presence (online | idle | dnd | offline)}], notify: [{place_id (a server or channel), level (null when it was reset), until}], voice: [VoiceState] (it was empty in the test, so this type is a guess)",
+    "seen_by": "bot"
+  },
+  "ME_UPDATE": {
+    "content": "Me",
+    "seen_by": "bot"
+  },
+  "THREAD_JOIN": {
+    "content": "id (of the thread), joined: flag",
+    "seen_by": "bot"
+  },
+  "READ": {
+    "content": "channel_id, message_id",
+    "seen_by": "bot"
+  },
+  "NOTIFY_UPDATE": {
+    "content": "place_id (a server or channel), level (null when it was reset), until",
+    "seen_by": "bot"
+  },
+  "SEEN": {
+    "content": "not known",
+    "seen_by": "nobody"
+  },
+  "POST_NEW": {
+    "content": "not known",
+    "seen_by": "nobody"
+  },
+  "POST_CHANGE": {
+    "content": "id, root: post id, gone",
+    "seen_by": "person"
+  },
+  "ACTIVITY": {
+    "content": "not known",
+    "seen_by": "nobody"
+  },
+  "INTERACTION": {
+    "content": "id, token: text, app_id, kind (command | button | menu | form | suggest), name: text, options?: {}, typing?: text, values?: [text], user: User, permissions, server_id?, channel_id, message: Message or null, target: User or null",
+    "seen_by": "bot"
+  },
+  "PRIVATE": {
+    "content": "Message",
+    "seen_by": "person"
+  }
+}

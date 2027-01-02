@@ -1,31 +1,28 @@
 #!/usr/bin/env python3
-"""Make the API docs: turn spec/api_reference.txt and docs/api.md into an OpenAPI file and a page that shows it.
+"""Make the API docs: turn the files in spec and docs/api.md into an OpenAPI file and a page that shows it.
 
 Only endpoints that have a "Does" line in the reference are included.
 """
 import argparse
-import inspect
 import json
 import re
 import shutil
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT / "python"))  # lets this run without installing the library
-from matador import Bot, OAuthApp, Permissions  # noqa: E402
-from matador.api import Group  # noqa: E402
-
 REFERENCE = ROOT / "spec" / "api_reference.txt"
 BOT_ACCESS = ROOT / "spec" / "bot_access.txt"
+NAMES = ROOT / "spec" / "names.json"
+EVENTS = ROOT / "spec" / "events.json"
+PERMISSIONS = ROOT / "spec" / "permissions.json"
 INTRODUCTION = ROOT / "docs" / "api.md"
 PAGE = ROOT / "docs" / "api.html"
 PYTHON_DOCS = "https://matador.bjarnos.dev"
+PYTHON_CLASSES = {"members.add": "BotMembers"}  # the others are named after their group
 NO_TOKEN = "This works without a token"
 
 ENDPOINT = re.compile(r"^(GET|POST|PUT|PATCH|DELETE) (/\S*)\n((?:  .+\n)+)", re.MULTILINE)
 TYPE = re.compile(r"^(\w+)\n((?:  .+\n?)+)", re.MULTILINE)
-CALL = re.compile(r'"(GET|POST|PUT|PATCH|DELETE)", "(/[^"]*)"')
 UNKNOWN = "not known"
 UNTYPED = "Type not known."
 BASIC = {"text": "string", "integer": "integer", "number": "number", "flag": "boolean"}
@@ -240,24 +237,34 @@ def read_bot_access(text):
     return access
 
 
-def python_calls():
-    # Find which method of the library uses each endpoint.
-    calls = {}
-    bot = Bot("token")
-    owners = [(f"bot.{name}", group) for name, group in vars(bot).items() if isinstance(group, Group)]
-    owners += [("bot", bot), ("app", OAuthApp("id", "https://example.com"))]
-    for owner, thing in owners:
-        for name, method in inspect.getmembers(thing, inspect.iscoroutinefunction):
-            if name.startswith("_") or name == "request":
-                continue
-            module = "matador" if method.__module__ == "matador.bot" else method.__module__.replace(".", "/")
-            where = f"{module}.html#{method.__qualname__}"
-            source = inspect.getsource(method)
-            routes = CALL.findall(source) + [("POST", route) for route in re.findall(r'_post\(\s*"([^"]+)"', source)]
-            routes += [("GET", route) for route in re.findall(r'_get\("([^"]+)"', source)]
-            for route in routes:
-                calls.setdefault(route, []).append(f"[`{owner}.{name}`]({PYTHON_DOCS}/{where})")
-    return calls
+def read_names(groups):
+    # Turn {"messages": {"send": "POST /channels/{}/messages"}} into the names of each endpoint.
+    names = {}
+    for group, methods in groups.items():
+        for name, endpoint in methods.items():
+            names.setdefault(tuple(endpoint.split()), []).append(f"{group}.{name}")
+    return names
+
+
+def python_link(name):
+    group, method = name.split(".")
+    if group == "bot":
+        return f"[`bot.{method}`]({PYTHON_DOCS}/matador.html#Bot.{method})"
+    if group == "oauth":
+        return f"[`app.{method}`]({PYTHON_DOCS}/matador/oauth.html#OAuthApp.{method})"
+    owner = PYTHON_CLASSES.get(name, group.capitalize())
+    return f"[`bot.{name}`]({PYTHON_DOCS}/matador/api.html#{owner}.{method})"
+
+
+def read_events(events):
+    # An event that reached a bot had all of its fields, so those are required.
+    return {
+        name: {
+            "schema": {} if event["content"] == UNKNOWN else read_shape(event["content"], event["seen_by"] == "bot"),
+            "seen_by": event["seen_by"],
+        }
+        for name, event in events.items()
+    }
 
 
 def parameter_names(path):
@@ -358,7 +365,7 @@ def unknown_parts(facts):
     return parts
 
 
-def make_operation(method, path, facts, access, calls):
+def make_operation(method, path, facts, access, called):
     verdict, reason = access
     names = parameter_names(path)
     who = facts["For"][0]
@@ -366,8 +373,8 @@ def make_operation(method, path, facts, access, calls):
     lines.append(f"**Bots:** {tested_with_bot(verdict, reason, facts.get('Tested', [''])[0])}")
     if who.startswith("bots"):
         lines.append("**Users:** this is only for bots.")
-    if calls:
-        lines.append(f"**Python:** {', '.join(calls)}")
+    if called:
+        lines.append(f"**Python:** {', '.join(map(python_link, called))}")
     if unknown_parts(facts):
         lines.append(f"**Not known:** {', '.join(unknown_parts(facts))}")
     statuses = ["101"] if path == "/gateway" else facts.get("Status", ["2XX"])[0].split("/")
@@ -390,6 +397,8 @@ def make_operation(method, path, facts, access, calls):
     body = request_body(facts.get("Request", ["none"])[0], facts.get("Example"), tested)
     if body:
         operation["requestBody"] = body
+    if called:
+        operation["x-names"] = called
     return operation
 
 
@@ -415,8 +424,8 @@ def used_types(paths, introduction, types):
     return {name: types[name] for name in sorted(used)}
 
 
-def permission_table():
-    rows = [f"| `{permission.name}` | {permission.value} |" for permission in Permissions]
+def permission_table(permissions):
+    rows = [f"| `{name}` | {value} |" for name, value in permissions.items()]
     return "\n".join(["| Permission | Value |", "|---|---|", *rows])
 
 
@@ -439,11 +448,12 @@ def included(reference):
 def build():
     reference = REFERENCE.read_text()
     endpoints, types = reference.split("\nTypes\n")
-    access, calls = read_bot_access(BOT_ACCESS.read_text()), python_calls()
-    introduction = INTRODUCTION.read_text().replace("<!-- permissions -->", permission_table())
+    access, names = read_bot_access(BOT_ACCESS.read_text()), read_names(json.loads(NAMES.read_text()))
+    events, permissions = read_events(json.loads(EVENTS.read_text())), json.loads(PERMISSIONS.read_text())
+    introduction = INTRODUCTION.read_text().replace("<!-- permissions -->", permission_table(permissions))
     paths = {}
     for method, path, facts in included(endpoints):
-        operation = make_operation(method, path, facts, access[method, path], calls.get((method, path)))
+        operation = make_operation(method, path, facts, access[method, path], names.get((method, path)))
         address = path.format(*(f"{{{name}}}" for name in parameter_names(path)))
         paths.setdefault(address, {})[method.lower()] = operation
     tags = sorted({operation["tags"][0] for methods in paths.values() for operation in methods.values()})
@@ -481,8 +491,10 @@ def build():
                     }}},
                 },
             },
-            "schemas": used_types(paths, introduction, read_types(types)),
+            "schemas": used_types([paths, events], introduction, read_types(types)),
         },
+        "x-events": events,
+        "x-permissions": permissions,
     }
 
 

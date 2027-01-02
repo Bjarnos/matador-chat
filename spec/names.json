@@ -1,0 +1,172 @@
+{
+  "messages": {
+    "delete": "DELETE /channels/{}/messages/{}",
+    "edit": "PATCH /channels/{}/messages/{}",
+    "edits": "GET /channels/{}/messages/{}/edits",
+    "forward": "POST /channels/{}/messages/{}/forward",
+    "list": "GET /channels/{}/messages",
+    "publish": "POST /channels/{}/messages/{}/publish",
+    "react": "PUT /channels/{}/messages/{}/reactions/{}",
+    "readers": "GET /channels/{}/messages/{}/readers",
+    "remove_previews": "DELETE /channels/{}/messages/{}/previews",
+    "report": "POST /channels/{}/messages/{}/report",
+    "repost_info": "GET /channels/{}/messages/{}/repost",
+    "search": "GET /search",
+    "send": "POST /channels/{}/messages",
+    "unreact": "DELETE /channels/{}/messages/{}/reactions/{}",
+    "vote": "PUT /channels/{}/messages/{}/votes"
+  },
+  "channels": {
+    "commands": "GET /channels/{}/commands",
+    "create": "POST /servers/{}/channels",
+    "delete": "DELETE /channels/{}",
+    "delete_overwrite": "DELETE /channels/{}/overwrites/{}",
+    "edit": "PATCH /channels/{}",
+    "follow": "POST /channels/{}/follow",
+    "mark_read": "PUT /channels/{}/read",
+    "mark_unread": "PUT /channels/{}/unread/{}",
+    "pin": "PUT /channels/{}/pins/{}",
+    "pins": "GET /channels/{}/pins",
+    "reorder": "PUT /servers/{}/channels",
+    "set_overwrite": "PUT /channels/{}/overwrites/{}",
+    "typing": "POST /channels/{}/typing",
+    "unpin": "DELETE /channels/{}/pins/{}"
+  },
+  "threads": {
+    "create": "POST /channels/{}/threads",
+    "create_from_message": "POST /channels/{}/messages/{}/thread",
+    "delete": "DELETE /threads/{}",
+    "edit": "PATCH /threads/{}",
+    "join": "PUT /threads/{}/me",
+    "leave": "DELETE /threads/{}/me",
+    "list": "GET /channels/{}/threads"
+  },
+  "dms": {
+    "add_person": "PUT /dms/{}/users/{}",
+    "edit": "PATCH /dms/{}",
+    "leave": "DELETE /dms/{}",
+    "open": "POST /dms",
+    "remove_person": "DELETE /dms/{}/users/{}"
+  },
+  "voice": {
+    "decline_ring": "DELETE /channels/{}/ring",
+    "disconnect_person": "DELETE /channels/{}/voice/{}",
+    "edit_person": "PATCH /channels/{}/voice/{}",
+    "join": "PUT /voice/{}",
+    "leave": "DELETE /voice",
+    "ring": "POST /channels/{}/ring",
+    "update": "PATCH /voice"
+  },
+  "files": {
+    "get": "GET /files/{}/{}",
+    "media": "GET /media/{}",
+    "upload": "POST /channels/{}/files",
+    "upload_media": "POST /media"
+  },
+  "servers": {
+    "add_emoji": "POST /servers/{}/emoji",
+    "apps": "GET /servers/{}/apps",
+    "ask_program": "POST /servers/{}/ask",
+    "asked": "GET /servers/{}/ask",
+    "audit_log": "GET /servers/{}/audit",
+    "close_report": "DELETE /servers/{}/reports/{}",
+    "delete": "DELETE /servers/{}",
+    "delete_emoji": "DELETE /servers/{}/emoji/{}",
+    "edit": "PATCH /servers/{}",
+    "filters": "GET /servers/{}/filters",
+    "follow": "PUT /servers/{}/follow",
+    "hide_suggestion": "PUT /servers/{}/pass",
+    "listing": "GET /servers/{}/listing",
+    "mark_read": "POST /servers/{}/read",
+    "program": "GET /servers/{}/program",
+    "remove_tag": "DELETE /servers/{}/tag",
+    "report": "POST /servers/{}/report",
+    "reports": "GET /servers/{}/reports",
+    "set_filters": "PUT /servers/{}/filters",
+    "set_listing": "PUT /servers/{}/listing",
+    "set_tag": "PUT /servers/{}/tag",
+    "set_vanity": "PUT /servers/{}/vanity",
+    "transfer": "PUT /servers/{}/owner",
+    "unfollow": "DELETE /servers/{}/follow",
+    "withdraw_ask": "DELETE /servers/{}/ask"
+  },
+  "members": {
+    "add": "PUT /oauth/servers/{}",
+    "add_role": "PUT /servers/{}/members/{}/roles/{}",
+    "ban": "PUT /servers/{}/bans/{}",
+    "bans": "GET /servers/{}/bans",
+    "edit": "PATCH /servers/{}/members/{}",
+    "kick": "DELETE /servers/{}/members/{}",
+    "leave": "DELETE /servers/{}/members/me",
+    "remove_role": "DELETE /servers/{}/members/{}/roles/{}",
+    "unban": "DELETE /servers/{}/bans/{}"
+  },
+  "roles": {
+    "create": "POST /servers/{}/roles",
+    "delete": "DELETE /servers/{}/roles/{}",
+    "edit": "PATCH /servers/{}/roles/{}",
+    "reorder": "PUT /servers/{}/roles"
+  },
+  "events": {
+    "create": "POST /servers/{}/events",
+    "delete": "DELETE /servers/{}/events/{}",
+    "edit": "PUT /servers/{}/events/{}",
+    "going": "PUT /servers/{}/events/{}/going",
+    "not_going": "DELETE /servers/{}/events/{}/going"
+  },
+  "invites": {
+    "create": "POST /servers/{}/invites",
+    "delete": "DELETE /invites/{}",
+    "get": "GET /invites/{}",
+    "list": "GET /servers/{}/invites"
+  },
+  "hooks": {
+    "create": "POST /servers/{}/hooks",
+    "delete": "DELETE /hooks/{}",
+    "delete_message": "DELETE /webhooks/{}/{}/messages/{}",
+    "edit": "PATCH /hooks/{}",
+    "edit_message": "PATCH /webhooks/{}/{}/messages/{}",
+    "list": "GET /servers/{}/hooks",
+    "new_key": "POST /hooks/{}/key",
+    "send": "POST /webhooks/{}/{}"
+  },
+  "account": {
+    "edit_me": "PATCH /me",
+    "me": "GET /me",
+    "reset_notifications": "DELETE /notify/{}",
+    "set_notifications": "PUT /notify/{}"
+  },
+  "people": {
+    "bot_card": "GET /bots/{}/card"
+  },
+  "posts": {
+    "activity": "GET /activity",
+    "feed": "GET /feed",
+    "get": "GET /posts/{}",
+    "likes": "GET /posts/{}/likes",
+    "mark_activity_seen": "PUT /activity/seen",
+    "starter_feed": "GET /feed/start",
+    "unread_activity": "GET /activity/unread"
+  },
+  "commands": {
+    "create": "POST /apps/{}/commands",
+    "delete": "DELETE /apps/{}/commands/{}",
+    "list": "GET /apps/{}/commands",
+    "replace": "PUT /apps/{}/commands"
+  },
+  "interactions": {
+    "answer": "POST /interactions/{}/{}",
+    "delete": "DELETE /interactions/{}/{}",
+    "edit": "PATCH /interactions/{}/{}"
+  },
+  "bot": {
+    "me": "GET /bot"
+  },
+  "oauth": {
+    "finish": "POST /oauth/token",
+    "refresh": "POST /oauth/token",
+    "me": "GET /oauth/me",
+    "revoke": "POST /oauth/revoke",
+    "servers": "GET /oauth/servers"
+  }
+}

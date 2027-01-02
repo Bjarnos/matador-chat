@@ -1,8 +1,10 @@
+import json
+import re
 import unittest
 
 from generator.openapi import (
-    BOT_ACCESS, REFERENCE, ROOT, build, query_parameters, read_bot_access, read_endpoints, read_shape, referenced, request_body,
-    security_of,
+    BOT_ACCESS, EVENTS, INTRODUCTION, NAMES, REFERENCE, ROOT, build, query_parameters, read_bot_access, read_endpoints,
+    read_names, read_shape, referenced, request_body, security_of,
 )
 
 ROUTES = ROOT / "analysis" / "routes.txt"
@@ -35,6 +37,18 @@ class ApiDocs(unittest.TestCase):
         spec = build()
         known = spec["components"]["schemas"].keys() | {"Error"}
         self.assertEqual(set(referenced(spec)) - known, set())
+
+    def test_names_are_of_documented_endpoints(self):
+        documented = {route for route, facts in self.endpoints.items() if "Does" in facts}
+        self.assertEqual(read_names(json.loads(NAMES.read_text())).keys() - documented, set())
+
+    def test_introduction_agrees_about_events(self):
+        rows = re.findall(r"^\| `([A-Z_]+)`( ✓)? \| (.*) \|$", INTRODUCTION.read_text(), re.MULTILINE)
+        described = {
+            name: "bot" if seen else "nobody" if "**Untested**" in text else "person" for name, seen, text in rows
+        }
+        events = json.loads(EVENTS.read_text())
+        self.assertEqual(described, {name: event["seen_by"] for name, event in events.items()})
 
     def test_notation(self):
         self.assertEqual(read_shape("id, kind? (a | b), files: [File], on: flag (a note), ... (more)", required=True), {
