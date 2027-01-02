@@ -5,6 +5,7 @@ Unofficial libraries for bots on [Matador](https://matador.chat). They are not m
 | Language | Install | Read more |
 |---|---|---|
 | Python | `pip install matador-chat` | [README](python/README.md), [documentation](https://matador.bjarnos.dev/) |
+| TypeScript and JavaScript | A prototype, not on npm yet | [README](typescript/README.md) |
 
 For other languages, there are [docs of the API itself](https://matador.bjarnos.dev/api/).
 
@@ -13,8 +14,9 @@ For other languages, there are [docs of the API itself](https://matador.bjarnos.
 | Folder | What is in it |
 |---|---|
 | `python` | The Python library, with its tests and examples |
+| `typescript` | The TypeScript library, with its tests and examples |
 | `spec` | What is known about the API, and the names that all libraries share |
-| `generator` | Makes the API docs from `spec` |
+| `generator` | Makes the API docs and parts of the TypeScript library from `spec` |
 | `analysis` | How the list of API routes is made; see its [README](analysis/README.md) |
 | `docs` | The pages and styling around the documentation |
 
@@ -41,8 +43,9 @@ To preview the Python documentation, run `pip install pdoc` and then, in the `py
 | `names.json` | What each endpoint is called in the libraries, such as `messages.send` |
 | `events.json` | The content of each live event, written like in `api_reference.txt`, and whether a `bot`, only a `person` or `nobody` got it in a test |
 | `permissions.json` | The value of each permission |
+| `cases` | How requests and the live connection have to behave. The tests of every library run these |
 
-`openapi.json` has all of it, with the last three as `x-names`, `x-events` and `x-permissions`. When you add a method, event or permission, change it here and in each library. The tests tell you if you forget one.
+`openapi.json` has all of it, with the last three as `x-names`, `x-events` and `x-permissions`. When you add a method, event or permission, change it here and in each library. The tests tell you if you forget one. Then run `python -m generator.typescript` to update the TypeScript library.
 
 ### Releasing
 

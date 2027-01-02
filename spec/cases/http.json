@@ -1,0 +1,76 @@
+[
+  {
+    "name": "sends ids, query and body",
+    "call": {"method": "PUT", "route": "/a/{}/b/{}", "ids": ["1/2", "👍"], "query": {"x": "a b", "n": 3}, "body": {"content": "hé"}},
+    "answers": [{"status": 200, "json": {"ok": true}}],
+    "sent": {"path": "/a/1%2F2/b/%F0%9F%91%8D", "query": {"x": "a b", "n": "3"}, "json": {"content": "hé"}},
+    "waits": [],
+    "result": {"ok": true}
+  },
+  {
+    "name": "returns nothing for an empty answer",
+    "call": {"method": "DELETE", "route": "/a"},
+    "answers": [{"status": 204}],
+    "waits": [],
+    "result": null
+  },
+  {
+    "name": "waits as long as Matador says",
+    "call": {"method": "GET", "route": "/a"},
+    "answers": [
+      {"status": 429, "headers": {"Retry-After": "2.5"}},
+      {"status": 429},
+      {"status": 429, "headers": {"Retry-After": "soon"}},
+      {"status": 200, "json": [1]}
+    ],
+    "waits": [2.5, 1, 1],
+    "result": [1]
+  },
+  {
+    "name": "gives up after three retries",
+    "call": {"method": "GET", "route": "/a"},
+    "answers": [
+      {"status": 429, "json": {"code": "slow_down"}},
+      {"status": 429, "json": {"code": "slow_down"}},
+      {"status": 429, "json": {"code": "slow_down"}},
+      {"status": 429, "json": {"code": "slow_down", "message": "Slow down"}}
+    ],
+    "waits": [1, 1, 1],
+    "error": {"status": 429, "code": "slow_down", "message": "Slow down"}
+  },
+  {
+    "name": "does not wait longer than a minute",
+    "call": {"method": "GET", "route": "/a"},
+    "answers": [{"status": 429, "headers": {"Retry-After": "61"}, "json": {"code": "slow_down"}}],
+    "waits": [],
+    "error": {"status": 429, "code": "slow_down", "message": null}
+  },
+  {
+    "name": "does not retry other errors",
+    "call": {"method": "GET", "route": "/a"},
+    "answers": [{"status": 500, "text": "oops"}],
+    "waits": [],
+    "error": {"status": 500, "code": null, "message": "oops"}
+  },
+  {
+    "name": "reads the errors of OAuth",
+    "call": {"method": "POST", "route": "/a", "body": {}},
+    "answers": [{"status": 400, "json": {"error": "invalid_grant", "error_description": "Too late"}}],
+    "waits": [],
+    "error": {"status": 400, "code": "invalid_grant", "message": "Too late"}
+  },
+  {
+    "name": "refuses an empty id",
+    "call": {"method": "GET", "route": "/a/{}", "ids": [""]},
+    "answers": [],
+    "waits": [],
+    "refused": true
+  },
+  {
+    "name": "refuses an id that leads to another route",
+    "call": {"method": "GET", "route": "/a/{}", "ids": [".."]},
+    "answers": [],
+    "waits": [],
+    "refused": true
+  }
+]

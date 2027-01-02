@@ -1,0 +1,24 @@
+[
+  {
+    "name": "waits twice as long each time, up to a minute",
+    "connections": ["close", "close", 500, "close", 502, "close", "close", "close"],
+    "waits": [1, 2, 4, 8, 16, 32, 60, 60]
+  },
+  {
+    "name": "starts again at a second after READY",
+    "connections": ["close", "close", "ready", "ready", "close"],
+    "waits": [1, 2, 1, 1, 2]
+  },
+  {
+    "name": "stops when the token is wrong",
+    "connections": ["close", 401],
+    "waits": [1],
+    "error": 401
+  },
+  {
+    "name": "stops when it is not allowed",
+    "connections": [403],
+    "waits": [],
+    "error": 403
+  }
+]
