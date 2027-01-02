@@ -1,6 +1,6 @@
 {
   "name": "matador-chat",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unofficial library for bots on Matador (matador.chat)",
   "license": "MIT",
   "type": "module",
